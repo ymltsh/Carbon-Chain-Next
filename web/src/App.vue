@@ -4,7 +4,7 @@ import {loadDraft, changeDraft, acknowledge, type Draft} from './drafts'
 import {Orbit, Plus, Mail, Feather, Globe2} from 'lucide-vue-next'
 interface World {id:number; name:string;language:string;render:string;lore:string}
 interface Person {id:number;world:number;name:string;persona:string}
-interface Letter {id:number;reply_to:number|null;sent:number;due:number;body:string;status:string}
+interface Letter {id:number;reply_to:number|null;sent:number;due:number;body:string;status:string;failure:string|null}
 const catalog=ref<{mailbox:string;worlds:World[];people:Person[];configured:boolean;delay:number}>({mailbox:'',worlds:[],people:[],configured:false,delay:0})
 const world=ref(0), person=ref(0), busy=ref(false), error=ref(''), ready=ref(false)
 const worlds=computed(()=>catalog.value.worlds), current=computed(()=>worlds.value.find(w=>w.id===world.value))
@@ -82,8 +82,14 @@ async function submit(){
   editor.value?.close()
  })
 }
+const failureText:Record<string,string>={
+ timeout:'模型请求超时。', connection:'模型连接失败。', credentials:'模型凭据未通过验证。',
+ limit:'模型服务限额或限流。', empty:'模型未返回有效正文。', provider:'模型服务失败。',
+ interrupted:'生成期间投递中断，无法确定服务商是否已处理。再次尝试可能产生第二次费用。'
+}
 function label(l:Letter){
  if(l.reply_to)return '来信'
+ if(l.status==='generating')return '正在生成回信'
  if(l.status==='failed')return '回信生成失败'
  return l.due>now.value?'投递中':'已送达'
 }
@@ -117,7 +123,7 @@ onUnmounted(()=>clearInterval(timer))
  <div class="box" v-if="selected"><nav><button v-for="l in letters" :key="l.id" :class="{on:l.id===active}" @click="active=l.id">
  <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.body.slice(0,60)}}</strong></button></nav>
  <article><div class="row"><b>{{selected.reply_to?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
- <p>{{selected.body}}</p><v-btn v-if="selected.status==='failed'" :disabled="busy||locked||!catalog.configured" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
+ <p>{{selected.body}}</p><p v-if="selected.failure" class="hint">{{failureText[selected.failure]}}</p><v-btn v-if="selected.status==='failed'" :disabled="busy||locked||!catalog.configured" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
  </article></div>
  <section v-else class="welcome"><Mail :size="42"/><h2>还没有往来信件</h2><p>写下今天最想和 {{pal.name}} 分享的一件事。</p></section>
  </template>

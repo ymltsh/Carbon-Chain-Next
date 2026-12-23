@@ -4,9 +4,10 @@ import os
 import time
 from uuid import uuid4
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import (Column, Integer, String, Text, ForeignKey, MetaData,
-                        Table, create_engine, select, event)
-from openai import AsyncOpenAI
+                        Table, create_engine, select, event, and_, or_, case)
+from openai import AsyncOpenAI, APITimeoutError, APIConnectionError, APIStatusError
 
 schema = MetaData()
 mailbox = Table("mailbox", schema, Column("slot", Integer, primary_key=True),
@@ -24,6 +25,14 @@ letters = Table("letters", schema, Column("id", Integer, primary_key=True),
     Column("reply_to", ForeignKey("letters.id"), unique=True),
     Column("body", Text, nullable=False), Column("sent", Integer, nullable=False),
     Column("due", Integer, nullable=False), Column("status", String, nullable=False))
+
+failures = Table("delivery_failures", schema,
+    Column("letter", ForeignKey("letters.id"), primary_key=True),
+    Column("category", String, nullable=False))
+# Character budget for historical mail bodies, including the current letter.
+# No original is truncated or deleted from the mailbox.
+HISTORY_CHARS = 32000
+HISTORY_RECORDS = 16
 
 
 def database(path):
@@ -49,14 +58,55 @@ def context(db, letter):
         "从自身经历出发，保留独立判断。不了解的事可以询问，不虚构共同经历。"
         "只理解设定允许你掌握的语言。无法理解时如实表达。不要主动批改语法。"
     )
-    # Earlier pairs only. Later mail and replies still in transit must not leak.
-    q = select(letters).where(letters.c.person == p.id, letters.c.due <= letter.due,
-        letters.c.status != "failed", letters.c.id <= letter.id).order_by(letters.c.id.desc()).limit(16)
-    history = db.execute(q).all()
-    messages = [{"role": "system", "content": prompt}]
-    messages.extend({"role": "assistant" if row.reply_to else "user", "content": row.body}
-                    for row in reversed(history))
+    # The pal knows replies they have already written even on the return trip.
+    # Only originals delivered before this one can enter this actor's history.
+    prior = letters.alias("original")
+    earlier = or_(prior.c.due < letter.due, and_(prior.c.due == letter.due, prior.c.id < letter.id))
+    earlier_self = or_(letters.c.due < letter.due,
+                       and_(letters.c.due == letter.due, letters.c.id < letter.id))
+    outgoing = and_(letters.c.reply_to.is_(None), earlier_self)
+    authored = and_(prior.c.person == p.id, earlier, letters.c.sent <= int(time.time()))
+    seen_at = case((letters.c.reply_to.is_(None), letters.c.due), else_=letters.c.sent)
+    q = (select(letters.c.reply_to, letters.c.body).select_from(
+        letters.outerjoin(prior, letters.c.reply_to == prior.c.id))
+        .where(letters.c.person == p.id, letters.c.status != "failed", or_(outgoing, authored))
+        .order_by(seen_at.desc(), letters.c.id.desc()).limit(HISTORY_RECORDS - 1))
+    remaining = HISTORY_CHARS - len(letter.body)
+    history = []
+    for row in db.execute(q):
+        if len(row.body) > remaining:
+            break
+        history.append({"role":"assistant" if row.reply_to else "user", "content":row.body})
+        remaining -= len(row.body)
+    messages = [{"role": "system", "content": prompt}, *reversed(history),
+                {"role": "user", "content": letter.body}]
     return messages
+
+
+class EmptyReply(ValueError):
+    pass
+
+
+def failure_category(exc):
+    if isinstance(exc, (APITimeoutError, TimeoutError)):
+        return "timeout"
+    if isinstance(exc, APIStatusError):
+        if exc.status_code in (401, 403):
+            return "credentials"
+        if exc.status_code == 429:
+            return "limit"
+        return "provider"
+    if isinstance(exc, APIConnectionError):
+        return "connection"
+    if isinstance(exc, EmptyReply):
+        return "empty"
+    return "provider"
+
+
+def failed(db, letter, category):
+    db.execute(letters.update().where(letters.c.id == letter).values(status="failed"))
+    db.execute(insert(failures).values(letter=letter, category=category).on_conflict_do_update(
+        index_elements=["letter"], set_={"category": category}))
 
 
 async def compose(messages):
@@ -64,24 +114,32 @@ async def compose(messages):
             base_url=os.getenv("NEXT_BASE_URL") or "https://api.openai.com/v1",
             timeout=60, max_retries=0) as client:
         result = await client.chat.completions.create(model=os.environ["NEXT_MODEL"], messages=messages)
-        body = result.choices[0].message.content
+        body = result.choices[0].message.content if result.choices else None
         if not body or not body.strip():
-            raise ValueError("Empty reply")
+            raise EmptyReply("Empty reply")
         return body
 
 
 async def step(engine, delay):
+    # Single worker per database. A surviving claim means we cannot know if a
+    # provider answered before a crash. Preserve the original; never auto-resend.
     with engine.begin() as db:
+        stale = db.scalars(select(letters.c.id).where(letters.c.status == "generating")).all()
+        for ident in stale:
+            failed(db, ident, "interrupted")
         row = db.execute(select(letters).where(letters.c.status == "queued",
             letters.c.due <= int(time.time())).order_by(letters.c.due, letters.c.id).limit(1)).first()
         if not row:
-            return False
+            return bool(stale)
         messages = context(db, row)
+        db.execute(letters.update().where(letters.c.id == row.id).values(status="generating"))
     try:
         body = await compose(messages)
-    except Exception:
+        if not isinstance(body, str) or not body.strip():
+            raise EmptyReply("Empty reply")
+    except Exception as exc:
         with engine.begin() as db:
-            db.execute(letters.update().where(letters.c.id == row.id).values(status="failed"))
+            failed(db, row.id, failure_category(exc))
         return True
     now = int(time.time())
     with engine.begin() as db:
@@ -91,7 +149,17 @@ async def step(engine, delay):
     return True
 
 
-async def worker(engine, delay):
+async def worker(engine, delay, health=None):
+    health = health if health is not None else {}
+    pause = 0.5
     while True:
-        await asyncio.sleep(0.5)
-        await step(engine, delay)
+        await asyncio.sleep(pause)
+        try:
+            await step(engine, delay)
+        except SQLAlchemyError:
+            # Do not log SQL/parameters, letter bodies, endpoints or provider messages.
+            health["status"] = "database_wait"
+            pause = min(30, pause * 2)
+        else:
+            health["status"] = "running"
+            pause = 0.5

@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
-from .post import database, mailbox, worlds, people, letters, worker
+from .post import database, mailbox, worlds, people, letters, failures, worker
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
@@ -57,7 +57,9 @@ def make_app():
         app.state.engine = engine
         with engine.connect() as db:
             app.state.mailbox = db.scalar(select(mailbox.c.identity).where(mailbox.c.slot == 1))
-        task = asyncio.create_task(worker(engine, delay)) if configured else None
+        app.state.health = {"status": "running" if configured else "unconfigured"}
+        task = asyncio.create_task(worker(engine, delay, app.state.health)) if configured else None
+        app.state.worker = task
         try:
             yield
         finally:
@@ -98,7 +100,9 @@ def make_app():
     @app.get("/api/catalog")
     def catalog():
         with app.state.engine.connect() as db:
-            return {"mailbox": app.state.mailbox, "worlds": [dict(x) for x in db.execute(select(worlds)).mappings()],
+            task = app.state.worker
+            delivery = "stopped" if task is not None and task.done() else app.state.health["status"]
+            return {"mailbox": app.state.mailbox, "delivery": delivery, "worlds": [dict(x) for x in db.execute(select(worlds)).mappings()],
                     "people": [dict(x) for x in db.execute(select(people)).mappings()],
                     "configured": configured, "delay": delay}
 
@@ -117,7 +121,7 @@ def make_app():
     @app.get("/api/letters/{person}")
     def inbox(person: int):
         with app.state.engine.connect() as db:
-            q = select(letters).where(letters.c.person == person,
+            q = select(letters, failures.c.category.label("failure")).outerjoin(failures, failures.c.letter == letters.c.id).where(letters.c.person == person,
                 (letters.c.reply_to.is_(None)) | (letters.c.due <= int(time.time()))).order_by(letters.c.id)
             return [dict(x) for x in db.execute(q).mappings()]
 
@@ -142,6 +146,7 @@ def make_app():
             if not db.execute(letters.update().where(letters.c.id == letter, letters.c.status == "failed")
                               .values(status="queued")).rowcount:
                 raise HTTPException(409)
+            db.execute(failures.delete().where(failures.c.letter == letter))
         return {"ok": True}
 
     dist = Path(__file__).resolve().parents[1] / "web" / "dist"
