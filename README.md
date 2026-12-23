@@ -19,16 +19,16 @@ python3 -m venv .venv
 
 ## 局域网测试
 
-在服务器的 Bash 终端中设置私有 IPv4，交互输入至少 12 个字符的独立密码。登录名为 carbon。HTTP 下密码和信件未经加密，仅使用隔离网络和测试数据。提供 NEXT_CERT 和 NEXT_KEY 两个证书与私钥路径即可启用 HTTPS。
+在服务器的 Bash 终端中将示例地址替换为服务器的私有 IPv4，交互输入至少 12 个字符的独立密码。登录名为 carbon。HTTP 下密码和信件未经加密，仅使用隔离网络和测试数据。提供 NEXT_CERT 和 NEXT_KEY 两个证书与私钥路径即可启用 HTTPS。
 
 ```bash
-export NEXT_HOST=192.168.31.90
+export NEXT_HOST=192.168.1.42
 read -rsp 'Password: ' NEXT_PASSWORD
 export NEXT_PASSWORD
 .venv/bin/python -m app.main
 ```
 
-另一台设备访问 http://192.168.31.90:8765 。如需自定义端口可设置 NEXT_PORT。单用户完整权限，勿暴露到公网。
+另一台设备访问 http://192.168.1.42:8765 。如需自定义端口可设置 NEXT_PORT。单用户完整权限，勿暴露到公网。
 
 ## 启用真实回信
 
@@ -42,4 +42,4 @@ NEXT_DATA 默认为 data。保持单进程，停服后复制整个目录备份�
 .venv/bin/python -m unittest discover -s tests
 ```
 
-[设计哲学](DESIGN.md) · [技术架构](ARCHITECTURE.md) · [开发路线](ROADMAP.md) · [参考索引](REFERENCE.md)
+[产品设计](DESIGN.md) · [设计哲学](PHILOSOPHY.md) · [技术架构](ARCHITECTURE.md) · [开发路线](ROADMAP.md) · [参考索引](REFERENCE.md)
