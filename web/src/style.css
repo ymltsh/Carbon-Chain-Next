@@ -1,0 +1,36 @@
+:root{font:15px/1.6 system-ui,sans-serif;color:#26354d;background:#f3f6fa;--ink:#405cca}
+header,button,.row{display:flex;align-items:center;gap:10px}
+header{background:white;padding:17px 4vw;border-bottom:1px solid #e4e9ef;font-size:18px}
+header svg,em,.welcome svg{color:var(--ink);font-style:normal}
+header small{margin-left:auto}
+small,aside span{font-size:13px;color:#66748f}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:calc(100dvh - 64px)}
+aside{padding:12px 20px;background:white}
+.row{justify-content:space-between}
+aside .row{margin:24px 0 10px}
+button{cursor:pointer}
+button:hover{color:var(--ink)}
+input,select,textarea{font:inherit;color:inherit;width:100%;border:1px solid #d9e0ec;border-radius:10px;padding:10px 14px;background:#fafbfd}
+select{appearance:auto}
+.pal,nav button{width:100%;padding:14px;border-radius:10px;overflow-wrap:anywhere}
+.on{color:var(--ink);background:#edf1ff}
+main{margin:0 auto;width:100%;max-width:1200px;padding:4vw}
+h1{font-size:27px;overflow-wrap:anywhere}
+.v-btn.v-btn{background:var(--ink);color:white;border-radius:10px;padding:0 20px;box-shadow:none;height:42px;letter-spacing:.03em}
+.v-btn svg{margin-right:8px}
+.welcome,.box{background:white;border:1px solid #e7ecf4;border-radius:18px;margin-top:24px}
+.welcome{padding:12vh 20px;text-align:center}
+.welcome p{color:#697992;margin:12px 0 28px}
+.welcome svg{margin-bottom:16px}
+.box{display:grid;grid-template-columns:30% minmax(0,1fr);min-height:55vh}
+nav{max-height:65vh;overflow:auto;padding:10px;border-right:1px solid #e7ecf4}
+nav button{display:block;text-align:left}
+nav strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+article{padding:3vw;min-width:0}
+article p{white-space:pre-wrap;overflow-wrap:anywhere;font:18px/1.85 Georgia,serif;margin:32px 0}
+dialog{margin:auto;background:white;border:0;border-radius:18px;width:min(92vw,590px);padding:28px;color:inherit}
+dialog::backdrop{background:#11203e66}
+label,dialog textarea,dialog h2{display:block;margin-bottom:17px}
+label input,label textarea{margin-top:6px}
+[role=alert]{color:#ac3131;padding:12px}
+@media(max-width:720px){.layout,.box{display:block}header{flex-wrap:wrap}header small{font-size:11px}aside .row{margin:4px 0}.pal{display:inline-flex;width:auto;padding:10px}nav{max-height:145px;border-right:0;border-bottom:1px solid #e7ecf4}article{padding:22px}h1{font-size:22px}}

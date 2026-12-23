@@ -1,0 +1,41 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from app.main import make_app
+from app.post import letters, context
+
+origin = "http://127.0.0.1:8765"
+
+
+class TestMail(unittest.TestCase):
+    def test_people_and_worlds(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"NEXT_DATA":root,"NEXT_DELAY":"300"}, clear=True):
+            app = make_app()
+            with TestClient(app,base_url=origin,headers={"origin":origin}) as c:
+                def add(route, **params):
+                    response = c.post("/api/"+route,json=params)
+                    self.assertEqual(response.status_code,200,response.text)
+                    return response.json()["id"]
+                ids=[]
+                for city in ["East","West"]:
+                    w=add("worlds",name=city,lore=city,language="Common",render="English")
+                    for role in ["pianist","baker"]:
+                        ids.append(add("people",world=w,name="Ana",persona=role))
+                letter=dict(person=ids[0],body="Secret",request=str(uuid4()))
+                self.assertEqual(add("letters",**letter),add("letters",**letter))
+                self.assertEqual(c.post("/api/letters",json={**letter,"body":"X"}).status_code,409)
+                self.assertEqual(c.post("/api/letters",json=letter,headers={"origin":"http://other"}).status_code,403)
+                for person in ids[1:]:
+                    self.assertEqual(c.get(f"/api/letters/{person}").json(),[])
+                add("letters",person=ids[-1],body="New",request=str(uuid4()))
+                with app.state.engine.connect() as db:
+                    _,messages=context(db,db.execute(letters.select().where(letters.c.person==ids[-1])).one())
+                    self.assertIn("West",str(messages))
+                    self.assertNotIn("Secret",str(messages))
+                    self.assertNotIn("East",str(messages))
+            with TestClient(make_app(),base_url=origin) as c:
+                self.assertEqual(len(c.get(f"/api/letters/{ids[0]}").json()),1)
