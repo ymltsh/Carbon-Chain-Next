@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import {ref, computed, onMounted, onUnmounted} from 'vue'
+import ModelSettings from './ModelSettings.vue'
 import {loadDraft, changeDraft, acknowledge, type Draft} from './drafts'
 import {Orbit, Plus, Mail, Feather, Globe2} from 'lucide-vue-next'
 interface World {id:number; name:string;language:string;render:string;lore:string}
-interface Person {id:number;world:number;name:string;persona:string}
-interface Letter {id:number;reply_to:number|null;sent:number;due:number;body:string;status:string;failure:string|null}
+interface Person {id:number;world:number;name:string;persona:string;configured:boolean}
+interface Letter {id:number;reply_to:number|null;sent:number;due:number;body:string;status:string;failure:string|null;needs_route:boolean}
 const catalog=ref<{mailbox:string;worlds:World[];people:Person[];configured:boolean;delay:number}>({mailbox:'',worlds:[],people:[],configured:false,delay:0})
 const world=ref(0), person=ref(0), busy=ref(false), error=ref(''), ready=ref(false)
 const worlds=computed(()=>catalog.value.worlds), current=computed(()=>worlds.value.find(w=>w.id===world.value))
@@ -16,6 +17,19 @@ const draft=ref<Draft>(), locked=ref(false)
 const mailboxWarning='此地址已切换信箱，已暂停提交。当前草稿仍可复制；准备好后刷新以打开新信箱。'
 const selected=computed(()=>letters.value.find(l=>l.id===active.value))
 const editor=ref<HTMLDialogElement>(),mode=ref(''),name=ref(''),notes=ref(''),language=ref('大陆通用语'),render=ref('英语')
+const configDialog=ref<HTMLDialogElement>(),showConfig=ref(false)
+const canSend=computed(()=>!!pal.value?.configured)
+async function updateCatalog(){catalog.value=await api('catalog');await refresh()}
+async function reroute(){
+ const letter=selected.value, id=person.value
+ if(!letter||!letter.needs_route)return
+ const cfg=await api('settings'), dest=cfg.bindings['person:'+id]??cfg.bindings.default??'env'
+ const p=cfg.providers.find((item:{ref:string})=>item.ref===dest)
+ if(!p?.configured)throw Error('请先选择可用的投递目标。')
+ if(confirm('将这封原信和这位笔友可见的近期历史交给 '+p.name+'（'+p.model+'，'+p.base_url+'）生成回信？可能产生费用。')){
+  await api('reroute/'+letter.id,{ref:p.ref,revision:p.revision});await refresh()
+ }
+}
 const now=ref(Date.now()/1000)
 async function api(path:string,data?:object){
  if(locked.value)throw Error(mailboxWarning)
@@ -64,7 +78,7 @@ async function submit(){
   const id=person.value,kind=mode.value
   if(kind==='写信'){
    const d=draft.value
-   if(!catalog.value.configured||locked.value||!d)return
+   if(!canSend.value||locked.value||!d)return
    const sent={id:d.id,body:d.body}
    const result=await api('letters',{person:id,body:sent.body,request:sent.id})
    if(locked.value)return
@@ -89,6 +103,7 @@ const failureText:Record<string,string>={
 }
 function label(l:Letter){
  if(l.reply_to)return '来信'
+ if(l.needs_route||l.status==='paused_provider')return '等待选择投递目标'
  if(l.status==='generating')return '正在生成回信'
  if(l.status==='failed')return '回信生成失败'
  return l.due>now.value?'投递中':'已送达'
@@ -101,7 +116,7 @@ onMounted(()=>run(async()=>{
 onUnmounted(()=>clearInterval(timer))
 </script>
 <template>
-<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{catalog.configured?'单程 '+catalog.delay+' 秒':'未配置回信模型'}}</small></header>
+<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{(pal?canSend:catalog.configured)?'单程 '+catalog.delay+' 秒':'未配置回信模型'}}</small> <button v-if="ready" type="button" @click="showConfig=true;configDialog?.showModal()">模型配置</button></header>
 <div class="layout">
 <aside>
  <div class="row"><span>我的世界</span><button aria-label="新建世界" @click="edit('新建世界')"><Plus/></button></div>
@@ -123,7 +138,7 @@ onUnmounted(()=>clearInterval(timer))
  <div class="box" v-if="selected"><nav><button v-for="l in letters" :key="l.id" :class="{on:l.id===active}" @click="active=l.id">
  <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.body.slice(0,60)}}</strong></button></nav>
  <article><div class="row"><b>{{selected.reply_to?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
- <p>{{selected.body}}</p><p v-if="selected.failure" class="hint">{{failureText[selected.failure]}}</p><v-btn v-if="selected.status==='failed'" :disabled="busy||locked||!catalog.configured" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
+ <p>{{selected.body}}</p><p v-if="selected.failure" class="hint">{{failureText[selected.failure]}}</p><v-btn v-if="selected.needs_route" :disabled="busy||locked||!canSend" @click="run(reroute)">选择当前模型重新投递</v-btn><v-btn v-else-if="selected.status==='failed'" :disabled="busy||locked" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
  </article></div>
  <section v-else class="welcome"><Mail :size="42"/><h2>还没有往来信件</h2><p>写下今天最想和 {{pal.name}} 分享的一件事。</p></section>
  </template>
@@ -140,8 +155,9 @@ onUnmounted(()=>clearInterval(timer))
  <p v-else-if="error" role="alert">{{error}}</p>
  <p v-if="mode==='写信' && draft?.notice" role="alert">{{draft.notice}}</p>
  <p v-else-if="mode==='写信' && draft?.stored" class="hint">此草稿已保存在当前浏览器。</p>
- <p class="hint" v-if="mode==='写信'&&!catalog.configured">请在服务端设置 NEXT_MODEL 和 NEXT_API_KEY，重启后刷新页面即可寄信。</p>
+ <p class="hint" v-if="mode==='写信'&&!canSend">请在「模型配置」为这位笔友选择可用的投递目标。</p>
  <div class="row"><button type="button" @click="editor?.close()">{{mode==='写信'?'稍后再写':'取消'}}</button>
- <v-btn type="submit" :disabled="busy||locked||(mode==='写信'&&!catalog.configured)">{{mode==='写信'?'寄出信件':'保存'}}</v-btn></div>
+ <v-btn type="submit" :disabled="busy||locked||(mode==='写信'&&!canSend)">{{mode==='写信'?'寄出信件':'保存'}}</v-btn></div>
 </form></dialog>
+<dialog ref="configDialog" @close="showConfig=false"><ModelSettings v-if="showConfig" :api="api" :people="catalog.people" @close="configDialog?.close()" @changed="run(updateCatalog)"/></dialog>
 </template>

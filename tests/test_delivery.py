@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 
+from app.providers import providers, profiles, bind
 from app.post import (database, worlds, people, letters, failures, step, worker,
                       context, HISTORY_CHARS, HISTORY_RECORDS)
 
@@ -17,6 +18,8 @@ class Delivery(unittest.IsolatedAsyncioTestCase):
         self.path = Path(self.tmp.name) / "post.db"
         self.engine = database(self.path)
         with self.engine.begin() as db:
+            db.execute(providers.insert().values(id="fixture",name="fixture",model="fixture",
+                       base_url="http://127.0.0.1:1/v1",secret="nonsecret-fixture",revision="v1"))
             for w in ["East", "West"]:
                 wid = db.execute(worlds.insert().values(name=w,lore=w,language="Common",render="English")).lastrowid
                 db.execute(people.insert().values(world=wid,name="Ana",persona=w))
@@ -27,7 +30,9 @@ class Delivery(unittest.IsolatedAsyncioTestCase):
 
     def send(self, body, due, person=1):
         with self.engine.begin() as db:
-            return db.execute(letters.insert().values(person=person,body=body,status="queued",due=due,sent=0)).lastrowid
+            ident=db.execute(letters.insert().values(person=person,body=body,status="queued",due=due,sent=0)).lastrowid
+            bind(db,ident,profiles(db)["fixture"])
+            return ident
 
     def rows(self):
         with self.engine.connect() as db:

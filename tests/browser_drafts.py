@@ -23,14 +23,14 @@ async def main():
         origin = f'http://127.0.0.1:{port}'
         proc = None
         async with httpx.AsyncClient(base_url=origin, trust_env=False, timeout=2) as client:
-            async def start(folder, configured=False):
+            async def start(folder, configured=False, delay=86400):
                 nonlocal proc
                 if proc:
                     proc.terminate()
                     await asyncio.to_thread(proc.wait, 10)
                 env = {k:v for k,v in os.environ.items() if not k.startswith('NEXT_')}
                 env.update(NEXT_DATA=str(Path(tmp) / folder), NEXT_HOST='127.0.0.1',
-                           NEXT_PORT=str(port), NEXT_DELAY='86400')
+                           NEXT_PORT=str(port), NEXT_DELAY=str(delay))
                 if configured:
                     # Exercise the queue, never call a real model. Nothing is due in this run.
                     env.update(NEXT_MODEL='test-only', NEXT_API_KEY='test-only', NEXT_BASE_URL='http://127.0.0.1:1/v1')
@@ -128,7 +128,7 @@ async def main():
                     async with page.expect_request(lambda r:r.method=='POST' and r.url.endswith('/api/letters')) as req:
                         await send.click()
                     assert (await req.value).post_data_json['request']==ids[0]
-                    await expect(page.locator('dialog')).not_to_be_visible()
+                    await expect(page.locator('dialog[open]')).to_have_count(0)
                     rows=(await client.get('/api/letters/1',headers=a)).json()
                     assert [r['body'] for r in rows]==['Synthetic A','Synthetic newer']
                     assert (await client.get('/api/letters/2',headers=a)).json()==[]
@@ -156,6 +156,10 @@ async def main():
                     await expect(body).to_have_value('Unsaved blocked fixture')
                     assert errors==[], errors
                     print('PASS corrupt JSON, legacy preservation, quota and disabled storage')
+                    from browser_config import check_config
+                    cfg_headers=await start('C', delay=0)
+                    cfg_page=await browser.new_page()
+                    await check_config(cfg_page,origin,client,cfg_headers)
                     await browser.close()
             finally:
                 if proc and proc.poll() is None:

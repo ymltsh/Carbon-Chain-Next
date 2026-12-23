@@ -61,22 +61,17 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 (cd web && npm ci && npm run build)
 
-read -rp '模型名称: ' NEXT_MODEL
-read -rsp 'API Key: ' NEXT_API_KEY
-echo
-export NEXT_MODEL NEXT_API_KEY
-# 使用其他兼容服务时，启动前按服务商说明设置 NEXT_BASE_URL
 .venv/bin/python -m app.main
 ```
 
-打开 [本机信箱](http://127.0.0.1:8765)。默认连接 OpenAI 官方接口。**寄信需要模型名称和密钥。** 未配置时仍能创建世界和笔友、读旧信、写草稿。默认单程 30 分钟，往返至少一小时。想缩短等待时间，可在启动前设置 `export NEXT_DELAY=30`，单位为秒。
+打开 [本机信箱](http://127.0.0.1:8765)。在页面顶部「模型配置」新增连接，并在「投递目标」选择全局默认或为笔友单独绑定；也可使用[启动环境](docs/DEPLOYMENT.md#模型配置)。**寄信需要模型名称和密钥。** 未配置时仍能创建世界和笔友、读旧信、写草稿。默认单程 30 分钟，往返至少一小时。想缩短等待时间，可在启动前设置 `export NEXT_DELAY=30`，单位为秒。
 
 [模型地址与密钥](docs/DEPLOYMENT.md#模型配置) · [局域网访问](docs/DEPLOYMENT.md#局域网访问) · [信件迟迟未到](docs/LETTERS.md#回信为什么还没到)
 
 ## 数据与隐私
 
 - 模型服务会收到当前笔友的人物设定、世界背景、语言设定与近期可见的通信内容。具体费用和数据留存取决于服务商。
-- 信件以明文保存在服务器。草稿只保存在当前浏览器，换设备或访问地址不会同步。
+- 信件和通过界面设置的模型凭据以明文保存在服务器。草稿只保存在当前浏览器，换设备或访问地址不会同步。
 - 所有登录设备共享同一个人的全部权限。局域网请优先使用 HTTPS，不要将服务直接暴露到公网。
 
 ## 项目文档

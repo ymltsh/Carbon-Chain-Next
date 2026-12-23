@@ -1,15 +1,16 @@
 """A letter is addressed to exactly one pen pal, never a whole world."""
 import asyncio
-import os
 import time
 from uuid import uuid4
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy import (Column, Integer, String, Text, ForeignKey, MetaData,
+from sqlalchemy import (Column, Integer, String, Text, ForeignKey,
                         Table, create_engine, select, event, and_, or_, case)
+import httpx
+from .db import schema
+from .providers import bound, remember_environment
 from openai import AsyncOpenAI, APITimeoutError, APIConnectionError, APIStatusError
 
-schema = MetaData()
 mailbox = Table("mailbox", schema, Column("slot", Integer, primary_key=True),
     Column("identity", String, nullable=False))
 worlds = Table("worlds", schema,
@@ -36,7 +37,7 @@ HISTORY_RECORDS = 16
 
 
 def database(path):
-    engine = create_engine("sqlite:///" + str(path), connect_args={"check_same_thread": False})
+    engine = create_engine("sqlite:///" + str(path), hide_parameters=True, connect_args={"check_same_thread": False})
 
     @event.listens_for(engine, "connect")
     def integrity(connection, _):
@@ -44,6 +45,7 @@ def database(path):
 
     schema.create_all(engine)
     with engine.begin() as db:
+        remember_environment(db)
         db.execute(insert(mailbox).values(slot=1, identity=str(uuid4())).on_conflict_do_nothing(index_elements=["slot"]))
     return engine
 
@@ -109,11 +111,11 @@ def failed(db, letter, category):
         index_elements=["letter"], set_={"category": category}))
 
 
-async def compose(messages):
-    async with AsyncOpenAI(api_key=os.environ["NEXT_API_KEY"],
-            base_url=os.getenv("NEXT_BASE_URL") or "https://api.openai.com/v1",
-            timeout=60, max_retries=0) as client:
-        result = await client.chat.completions.create(model=os.environ["NEXT_MODEL"], messages=messages)
+async def compose(messages, profile, max_tokens=None):
+    async with AsyncOpenAI(api_key=profile.key, base_url=profile.url,
+            http_client=httpx.AsyncClient(follow_redirects=False, trust_env=False, timeout=60), timeout=60, max_retries=0) as client:
+        kwargs = {"max_tokens":max_tokens} if max_tokens else {}
+        result = await client.chat.completions.create(model=profile.model, messages=messages, **kwargs)
         body = result.choices[0].message.content if result.choices else None
         if not body or not body.strip():
             raise EmptyReply("Empty reply")
@@ -131,10 +133,14 @@ async def step(engine, delay):
             letters.c.due <= int(time.time())).order_by(letters.c.due, letters.c.id).limit(1)).first()
         if not row:
             return bool(stale)
+        profile = bound(db, row.id)
+        if not profile:
+            db.execute(letters.update().where(letters.c.id==row.id).values(status="paused_provider"))
+            return True
         messages = context(db, row)
         db.execute(letters.update().where(letters.c.id == row.id).values(status="generating"))
     try:
-        body = await compose(messages)
+        body = await compose(messages, profile)
         if not isinstance(body, str) or not body.strip():
             raise EmptyReply("Empty reply")
     except Exception as exc:
@@ -149,11 +155,13 @@ async def step(engine, delay):
     return True
 
 
-async def worker(engine, delay, health=None):
+async def worker(engine, delay, health=None, gate=None):
     health = health if health is not None else {}
     pause = 0.5
     while True:
         await asyncio.sleep(pause)
+        if gate is not None:
+            await gate.wait()
         try:
             await step(engine, delay)
         except SQLAlchemyError:
