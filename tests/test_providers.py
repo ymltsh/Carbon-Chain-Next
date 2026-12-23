@@ -11,7 +11,7 @@ from app.main import make_app
 from app.post import letters, step
 from app.providers import bound
 
-ORIGIN="http://127.0.0.1"
+ORIGIN="http://127.0.0.1:8765"
 
 
 class ProviderRoutes(unittest.TestCase):

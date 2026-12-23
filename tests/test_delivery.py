@@ -68,7 +68,7 @@ class Delivery(unittest.IsolatedAsyncioTestCase):
                 from fastapi.testclient import TestClient
                 import os
                 with patch.dict(os.environ, {"NEXT_DATA":self.tmp.name}, clear=True):
-                    with TestClient(make_app(),base_url="http://127.0.0.1") as client:
+                    with TestClient(make_app(),base_url="http://127.0.0.1:8765") as client:
                         client.headers["X-Mailbox-ID"]=client.get("/api/catalog").json()["mailbox"]
                         self.assertFalse(any(r["reply_to"] for r in client.get("/api/letters/1").json()))
                         with patch("app.main.time.time", return_value=15):

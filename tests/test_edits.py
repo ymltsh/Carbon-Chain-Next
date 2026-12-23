@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.main import make_app
 from app.post import context, letters
 
-ORIGIN="http://127.0.0.1"
+ORIGIN="http://127.0.0.1:8765"
 
 
 class CatalogEdits(unittest.TestCase):

@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from uuid import UUID, uuid4
 from typing import Annotated
-from ipaddress import ip_address
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response, JSONResponse
@@ -16,6 +15,8 @@ from pydantic import BaseModel, StringConstraints, Field, SecretStr, field_valid
 from sqlalchemy import select, func
 from sqlalchemy.dialects.sqlite import insert
 from .post import database, mailbox, worlds, identities, people, letters, failures, worker, compose, failure_category
+from .runtime import local_settings, install_runtime
+from .backup import install_backups
 from .providers import (profiles, providers, bindings, effective, routes, queued_routes, bind, bound,
                         base_url as checked_url)
 
@@ -98,9 +99,9 @@ class Reroute(Revision):
 
 def make_app():
     root = Path(os.getenv("NEXT_DATA", "data"))
-    delay = int(os.getenv("NEXT_DELAY", "1800"))
-    if delay < 0:
-        raise ValueError("NEXT_DELAY must be nonnegative")
+    runtime = local_settings(root)
+    delay = runtime.delay
+
     def update_worker(app):
         with app.state.engine.connect() as db:
             ready = any(p.ready for p in profiles(db).values())
@@ -134,6 +135,9 @@ def make_app():
 
     app = FastAPI(title="Carbon Chain Next", lifespan=lifespan, docs_url=None, redoc_url=None)
 
+    install_runtime(app,root,runtime)
+    install_backups(app,root,runtime)
+
     @app.exception_handler(RequestValidationError)
     async def invalid_input(req, exc):
         # FastAPI's default validation response can echo secret fields / letter text.
@@ -142,14 +146,16 @@ def make_app():
     @app.middleware("http")
     async def access(req: Request, call_next):
         from base64 import b64encode
-        host = os.getenv("NEXT_HOST", "127.0.0.1")
+        host = runtime.host
         authority = req.headers.get("host", "")
-        if req.url.hostname != host or authority != req.url.netloc or '@' in authority:
+        allowed={f"{host}:{runtime.port}"}
+        if (req.url.scheme,runtime.port) in (("http",80),("https",443)):allowed.add(host)
+        if authority not in allowed:
             return Response(status_code=403)
         if req.method not in ("GET", "HEAD") and (req.headers.get("origin") != f"{req.url.scheme}://{authority}"
                 or req.headers.get("content-type", "").split(";")[0] != "application/json"):
             return Response(status_code=403)
-        password = os.getenv("NEXT_PASSWORD")
+        password = runtime.password
         if not password and host != "127.0.0.1":
             return Response(status_code=403)
         if password:
@@ -353,16 +359,8 @@ def make_app():
 
 if __name__ == "__main__":
     import uvicorn
-    host = os.getenv("NEXT_HOST", "127.0.0.1")
-    ip = ip_address(host)
-    if ip.version != 4 or ip.is_unspecified or not ip.is_private:
-        raise SystemExit("Use a private IPv4 address")
-    if host != "127.0.0.1" and len(os.getenv("NEXT_PASSWORD", "")) < 12:
-        raise SystemExit("Set NEXT_PASSWORD (12+ characters)")
-    cert, key = os.getenv("NEXT_CERT"), os.getenv("NEXT_KEY")
-    if bool(cert) != bool(key):
-        raise SystemExit("Set both NEXT_CERT and NEXT_KEY")
-    if not cert and host != "127.0.0.1":
+    runtime = local_settings(Path(os.getenv("NEXT_DATA","data")))
+    if not runtime.cert and runtime.host!="127.0.0.1":
         print("WARNING: HTTP sends credentials and mail without encryption.")
-    uvicorn.run(make_app(), host=host, port=int(os.getenv("NEXT_PORT", "8765")),
-                ssl_certfile=cert, ssl_keyfile=key, proxy_headers=False)
+    uvicorn.run(make_app(), host=runtime.host,port=runtime.port,
+                ssl_certfile=runtime.cert or None,ssl_keyfile=runtime.key or None,proxy_headers=False)
