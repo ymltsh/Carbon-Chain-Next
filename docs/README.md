@@ -2,10 +2,16 @@
 
 [项目首页](../README.md) · [开发交接](../NEXT_STEP.md) · [提交问题](https://github.com/ymltsh/Carbon-Chain-Next/issues)
 
+[本分支验收记录与测试命令](ACCEPTANCE.md)
+
 ## 使用信箱
 
 - [笔友与书信](LETTERS.md) · 如何写人物设定、选择语言、保存草稿和判断投递状态
 - [部署与配置](DEPLOYMENT.md) · 服务端环境变量、局域网、HTTPS 和备份
+
+- [自主笔友](AUTONOMY.md) · 启用、预算、事件、计划和有来源的记忆
+- [创作资源](CREATIVE_IMPORT.md) · 可导入字段与限制
+- [历史信件复盘](STUDY.md) · 按需分析与隐私边界
 
 ## 理解项目
 

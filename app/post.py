@@ -9,6 +9,7 @@ from sqlalchemy import (Column, Integer, String, Text, ForeignKey,
 import httpx
 from .db import schema
 from .creative import enrich_context
+from . import agency
 from .providers import bound, remember_environment
 from openai import AsyncOpenAI, APITimeoutError, APIConnectionError, APIStatusError
 
@@ -53,7 +54,7 @@ def database(path):
     return engine
 
 
-def context(db, letter):
+def context(db, letter, *, autonomous=False):
     p = db.execute(select(people).where(people.c.id == letter.person)).one()
     w = db.execute(select(worlds).where(worlds.c.id == p.world)).one()
     prompt = (
@@ -63,6 +64,8 @@ def context(db, letter):
         "从自身经历出发，保留独立判断。不了解的事可以询问，不虚构共同经历。"
         "只理解设定允许你掌握的语言。无法理解时如实表达。不要主动批改语法。"
     )
+    if autonomous:
+        prompt=prompt.replace("以朋友的身份写一封署名回信，只输出信件。","你可以判断是否值得回信。")
     identity = db.scalar(select(identities.c.identity).where(identities.c.world==w.id))
     if identity:
         prompt += f"\n这位笔友在此世界选择向你公开的身份：{identity}。这不是已经发生过的共同经历。"
@@ -72,10 +75,11 @@ def context(db, letter):
     earlier = or_(prior.c.due < letter.due, and_(prior.c.due == letter.due, prior.c.id < letter.id))
     earlier_self = or_(letters.c.due < letter.due,
                        and_(letters.c.due == letter.due, letters.c.id < letter.id))
-    outgoing = and_(letters.c.reply_to.is_(None), earlier_self)
-    authored = and_(prior.c.person == p.id, earlier, letters.c.sent <= int(time.time()))
-    seen_at = case((letters.c.reply_to.is_(None), letters.c.due), else_=letters.c.sent)
-    q = (select(letters.c.reply_to, letters.c.body).select_from(
+    outgoing = and_(letters.c.status!="incoming", letters.c.reply_to.is_(None), earlier_self)
+    authored = and_(letters.c.status=="incoming", letters.c.sent <= int(time.time()),
+                    or_(and_(prior.c.person==p.id,earlier),letters.c.reply_to.is_(None)))
+    seen_at = case((letters.c.status=="incoming",letters.c.sent),else_=letters.c.due)
+    q = (select(letters.c.status, letters.c.body).select_from(
         letters.outerjoin(prior, letters.c.reply_to == prior.c.id))
         .where(letters.c.person == p.id, letters.c.status != "failed", or_(outgoing, authored))
         .order_by(seen_at.desc(), letters.c.id.desc()).limit(HISTORY_RECORDS - 1))
@@ -84,7 +88,7 @@ def context(db, letter):
     for row in db.execute(q):
         if len(row.body) > remaining:
             break
-        history.append({"role":"assistant" if row.reply_to else "user", "content":row.body})
+        history.append({"role":"assistant" if row.status=="incoming" else "user", "content":row.body})
         remaining -= len(row.body)
     messages = [{"role": "system", "content": prompt}, *reversed(history),
                 {"role": "user", "content": letter.body}]
@@ -135,16 +139,24 @@ async def step(engine, delay):
         stale = db.scalars(select(letters.c.id).where(letters.c.status == "generating")).all()
         for ident in stale:
             failed(db, ident, "interrupted")
+        now=int(time.time())
+        agency.recover(db,now)
         row = db.execute(select(letters).where(letters.c.status == "queued",
-            letters.c.due <= int(time.time())).order_by(letters.c.due, letters.c.id).limit(1)).first()
+            letters.c.due <= now).order_by(letters.c.due, letters.c.id).limit(1)).first()
         if not row:
-            return bool(stale)
-        profile = bound(db, row.id)
-        if not profile:
-            db.execute(letters.update().where(letters.c.id==row.id).values(status="paused_provider"))
-            return True
-        messages = context(db, row)
-        db.execute(letters.update().where(letters.c.id == row.id).values(status="generating"))
+            action=agency.background(db,now)
+            if not action:return bool(stale)
+        else:
+            profile = bound(db, row.id)
+            if not profile:
+                db.execute(letters.update().where(letters.c.id==row.id).values(status="paused_provider"))
+                return True
+            action=agency.prepare_mail(db,row,profile,now)
+            if action is None:return True
+            if action=="basic":messages=context(db,row)
+            db.execute(letters.update().where(letters.c.id == row.id).values(status="generating"))
+    if isinstance(action,agency.Work):
+        return await agency.finish(engine,delay,action)
     try:
         body = await compose(messages, profile)
         if not isinstance(body, str) or not body.strip():

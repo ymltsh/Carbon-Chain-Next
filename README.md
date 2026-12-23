@@ -47,15 +47,17 @@ Carbon Chain Next 是一款可以自己部署的 AI 角色扮演应用。你可�
 | 多位笔友 | 设定每个人的经历、性格和说话习惯。同名笔友也各自保有通信记录 |
 | 一对一书信 | 按笔友阅读往来、暂存草稿、查看投递状态，生成失败后可手动重试 |
 | 自托管 | 单用户、单端口，浏览器访问。信件保存在本机 SQLite，可接入 OpenAI 兼容服务 |
+| 自主笔友 | 默认关闭。为一位笔友确认模型与每日预算，可主动寄信、延后或沉默；可查看来源记忆与取消计划 |
+| 创作与复盘 | 预览并导入[创作资源](docs/CREATIVE_IMPORT.md)；单独启用[历史信件复盘](docs/STUDY.md) |
 
-**当前是开发版。** 角色在收到信后回复。主动来信、长期记忆、酒馆预设导入和历史信件批改仍在[开发计划](ROADMAP.md)中。
+**当前是开发版。** 见[离线验收与重跑](docs/ACCEPTANCE.md)。真实供应商的交流质量与实际部署设备尚未验收。
 
 ## 快速开始
 
 准备 Python 3.12 或 3.13、Node.js 22.12+ 或 24、npm 和 Git。以下命令适用于 Linux 的 Bash 终端。
 
 ```bash
-git clone https://github.com/ymltsh/Carbon-Chain-Next.git
+git clone --branch sol/m1-mailbox-recovery https://github.com/ymltsh/Carbon-Chain-Next.git
 cd Carbon-Chain-Next
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt

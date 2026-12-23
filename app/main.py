@@ -295,13 +295,13 @@ def make_app():
     def inbox(person: int):
         with app.state.engine.connect() as db:
             q = select(letters, failures.c.category.label("failure")).outerjoin(failures, failures.c.letter == letters.c.id).where(letters.c.person == person,
-                (letters.c.reply_to.is_(None)) | (letters.c.due <= int(time.time()))).order_by(letters.c.id)
+                (letters.c.status != "incoming") | (letters.c.due <= int(time.time()))).order_by(letters.c.id)
             # One route lookup per distinct profile, not a secret-bearing query per letter.
             destinations=dict((r.letter,(r.ref,r.revision)) for r in db.execute(select(queued_routes)
                 .join(letters,letters.c.id==queued_routes.c.letter).where(letters.c.person==person)))
             current={(p.ref,p.revision) for p in profiles(db).values() if p.ready}
             return [{**x,"needs_route":not x["reply_to"] and x["status"] in ("queued","paused_provider","failed")
-                     and destinations.get(x["id"]) not in current} for x in db.execute(q).mappings()]
+                     and (x["status"]=="paused_provider" or destinations.get(x["id"]) not in current)} for x in db.execute(q).mappings()]
 
     @app.post("/api/letters")
     def send(v: Letter):
@@ -341,7 +341,7 @@ def make_app():
             row=db.execute(select(letters).where(letters.c.id==letter)).first()
             if not row or row.reply_to or row.status not in ("failed","paused_provider","queued"):
                 raise HTTPException(409)
-            if bound(db,letter) is not None:
+            if bound(db,letter) is not None and row.status!="paused_provider":
                 raise HTTPException(409,"原投递配置仍有效。")
             p=effective(profiles(db),bindings(db),row.person)
             if not p or not p.ready or p.ref!=v.ref or p.revision!=v.revision:
@@ -354,6 +354,8 @@ def make_app():
     from .creative_api import install as install_creative
     install_creative(app)
 
+    from .agency import router as agency_router
+    app.include_router(agency_router)
     from .study import router as study_router
     app.include_router(study_router)
 

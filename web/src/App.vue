@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {ref, computed, onMounted, onUnmounted} from 'vue'
 import LetterStudy from './LetterStudy.vue'
+import AutonomySettings from './AutonomySettings.vue'
 import ModelSettings from './ModelSettings.vue'
 import RuntimeSettings from './RuntimeSettings.vue'
 import CreativeImport from './CreativeImport.vue'
@@ -29,6 +30,7 @@ const configDialog=ref<HTMLDialogElement>(),showConfig=ref(false)
 const runtimeDialog=ref<HTMLDialogElement>(),showRuntime=ref(false)
 const creativeDialog=ref<HTMLDialogElement>(),showCreative=ref(false)
 async function imported(id:number){await updateCatalog();choose(id)}
+const autoDialog=ref<HTMLDialogElement>(),showAuto=ref(false)
 const canSend=computed(()=>!!pal.value?.configured)
 async function updateCatalog(){catalog.value=await api('catalog');await refresh()}
 async function reroute(){
@@ -133,12 +135,17 @@ async function submit(){
  })
 }
 const failureText:Record<string,string>={
+ invalid_decision:'自主判断格式无效，未安排后续操作。', autonomy_changed:'自主设置已变更，旧结果未写入。',
  timeout:'模型请求超时。', connection:'模型连接失败。', credentials:'模型凭据未通过验证。',
  limit:'模型服务限额或限流。', empty:'模型未返回有效正文。', provider:'模型服务失败。',
  interrupted:'生成期间投递中断，无法确定服务商是否已处理。再次尝试可能产生第二次费用。'
 }
 function label(l:Letter){
- if(l.reply_to)return '来信'
+ if(l.status==='incoming')return '来信'
+ if(l.status==='no_reply')return '笔友未回信'
+ if(l.status==='deferred')return '笔友暂缓回信'
+ if(l.status==='waiting_budget')return '等待自主预算'
+ if(l.status==='waiting_actor')return '自主生成暂停'
  if(l.needs_route||l.status==='paused_provider')return '等待选择投递目标'
  if(l.status==='generating')return '正在生成回信'
  if(l.status==='failed')return '回信生成失败'
@@ -171,11 +178,11 @@ onUnmounted(()=>clearInterval(timer))
  <v-btn @click="edit(current?'添加笔友':'新建世界')">{{current?'添加笔友':'新建世界'}}</v-btn></section>
  <template v-if="pal">
  <div class="row"><div><h1>{{pal.name}}</h1><small>{{current?.name}} / {{current?.language}} · {{current?.render}}</small></div>
- <button @click="edit('编辑笔友')">编辑笔友</button>
+ <button @click="edit('编辑笔友')">编辑笔友</button> <button aria-label="自主笔友" @click="showAuto=true;autoDialog?.showModal()">自主笔友</button>
  <v-btn @click="edit('写信')"><Feather :size="17"/>{{draft?.body?'继续写信':'写信'}}</v-btn></div>
  <div class="box" v-if="selected"><nav><button v-for="l in letters" :key="l.id" :class="{on:l.id===active}" @click="active=l.id">
  <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.body.slice(0,60)}}</strong></button></nav>
- <article><div class="row"><b>{{selected.reply_to?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
+ <article><div class="row"><b>{{selected.status==='incoming'?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
  <p>{{selected.body}}</p><p v-if="selected.failure" class="hint">{{failureText[selected.failure]}}</p><v-btn v-if="selected.needs_route" :disabled="busy||locked||!canSend" @click="run(reroute)">选择当前模型重新投递</v-btn><v-btn v-else-if="selected.status==='failed'" :disabled="busy||locked" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
  <button v-if="studyEnabled && selected.request && !selected.reply_to" type="button" @click="study?.review(person,selected.id,selected.body)">复盘这封信</button>
  </article></div>
@@ -204,4 +211,5 @@ onUnmounted(()=>clearInterval(timer))
 <dialog ref="runtimeDialog" @close="showRuntime=false"><RuntimeSettings v-if="showRuntime" :api="api" @close="runtimeDialog?.close()"/></dialog>
 <dialog ref="creativeDialog" @close="showCreative=false"><CreativeImport v-if="showCreative" :api="api" :world="world" :person="person" :world-name="current?.name||''" :person-name="pal?.name||''" @changed="imported" @close="creativeDialog?.close()"/></dialog>
 <LetterStudy v-if="ready" ref="study" :api="api" @available="studyEnabled=$event"/>
+<dialog ref="autoDialog" @close="showAuto=false"><AutonomySettings v-if="showAuto&&pal" :key="person" :api="api" :person="person" :name="pal.name" @close="autoDialog?.close()"/></dialog>
 </template>
