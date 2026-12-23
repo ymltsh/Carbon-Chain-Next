@@ -41,24 +41,28 @@ class Letter(BaseModel):
 
 def make_app():
     root = Path(os.getenv("NEXT_DATA", "data"))
-    delay = int(os.getenv("NEXT_DELAY", "1800" if os.getenv("NEXT_MODEL") else "2"))
+    delay = int(os.getenv("NEXT_DELAY", "1800"))
     if delay < 0:
         raise ValueError("NEXT_DELAY must be nonnegative")
-    if os.getenv("NEXT_MODEL") and not os.getenv("NEXT_API_KEY"):
-        raise ValueError("Set NEXT_API_KEY before enabling NEXT_MODEL")
+    configured = all(os.getenv(k, "").strip() for k in ("NEXT_MODEL", "NEXT_API_KEY"))
+
+    def require_model():
+        if not configured:
+            raise HTTPException(503, "请配置 NEXT_MODEL 和 NEXT_API_KEY 后重启服务。")
 
     @asynccontextmanager
     async def lifespan(app):
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         engine = database(root / "post.db")
         app.state.engine = engine
-        task = asyncio.create_task(worker(engine, delay))
+        task = asyncio.create_task(worker(engine, delay)) if configured else None
         try:
             yield
         finally:
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
             engine.dispose()
 
     app = FastAPI(title="Carbon Chain Next", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -90,7 +94,7 @@ def make_app():
         with app.state.engine.connect() as db:
             return {"worlds": [dict(x) for x in db.execute(select(worlds)).mappings()],
                     "people": [dict(x) for x in db.execute(select(people)).mappings()],
-                    "demo": not os.getenv("NEXT_MODEL"), "delay": delay}
+                    "configured": configured, "delay": delay}
 
     @app.post("/api/worlds")
     def world(v: World):
@@ -113,6 +117,7 @@ def make_app():
 
     @app.post("/api/letters")
     def send(v: Letter):
+        require_model()
         now = int(time.time())
         with app.state.engine.begin() as db:
             if not db.scalar(select(people.c.id).where(people.c.id == v.person)):
@@ -126,6 +131,7 @@ def make_app():
 
     @app.post("/api/retry/{letter}")
     def retry(letter: int):
+        require_model()
         with app.state.engine.begin() as db:
             if not db.execute(letters.update().where(letters.c.id == letter, letters.c.status == "failed")
                               .values(status="queued")).rowcount:

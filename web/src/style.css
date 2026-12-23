@@ -34,3 +34,5 @@ label,dialog textarea,dialog h2{display:block;margin-bottom:17px}
 label input,label textarea{margin-top:6px}
 [role=alert]{color:#ac3131;padding:12px}
 @media(max-width:720px){.layout,.box{display:block}header{flex-wrap:wrap}header small{font-size:11px}aside .row{margin:4px 0}.pal{display:inline-flex;width:auto;padding:10px}nav{max-height:145px;border-right:0;border-bottom:1px solid #e7ecf4}article{padding:22px}h1{font-size:22px}}
+
+.hint{margin:0 0 18px;font-size:13px;color:#53647f;overflow-wrap:anywhere}

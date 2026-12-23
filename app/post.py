@@ -50,12 +50,10 @@ def context(db, letter):
     messages = [{"role": "system", "content": prompt}]
     messages.extend({"role": "assistant" if row.reply_to else "user", "content": row.body}
                     for row in reversed(history))
-    return p.name, messages
+    return messages
 
 
-async def compose(name, messages):
-    if not os.getenv("NEXT_MODEL"):
-        return f"Dear friend,\n\nYour letter reached me just as the last ferry left. Its bell sounds different in the fog. I tried to find the note on my piano, but it slipped away.\n\nWhat sound tells you that evening has come?\n\n{name}"
+async def compose(messages):
     async with AsyncOpenAI(api_key=os.environ["NEXT_API_KEY"],
             base_url=os.getenv("NEXT_BASE_URL") or "https://api.openai.com/v1",
             timeout=60, max_retries=0) as client:
@@ -66,15 +64,15 @@ async def compose(name, messages):
         return body
 
 
-async def step(engine, delay, generate=compose):
+async def step(engine, delay):
     with engine.begin() as db:
         row = db.execute(select(letters).where(letters.c.status == "queued",
             letters.c.due <= int(time.time())).order_by(letters.c.due, letters.c.id).limit(1)).first()
         if not row:
             return False
-        name, messages = context(db, row)
+        messages = context(db, row)
     try:
-        body = await generate(name, messages)
+        body = await compose(messages)
     except Exception:
         with engine.begin() as db:
             db.execute(letters.update().where(letters.c.id == row.id).values(status="failed"))

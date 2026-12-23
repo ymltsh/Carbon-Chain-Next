@@ -1,0 +1,20 @@
+# Carbon Chain Next 文档
+
+[项目首页](../README.md) · [提交问题](https://github.com/ymltsh/Carbon-Chain-Next/issues)
+
+## 使用信箱
+
+- [笔友与书信](LETTERS.md) · 如何写人物设定、选择语言、保存草稿和判断投递状态
+- [部署与配置](DEPLOYMENT.md) · 服务端环境变量、局域网、HTTPS 和备份
+
+## 理解项目
+
+- [产品设计](../DESIGN.md) · 一段跨世界通信的完整体验与当前功能边界
+- [设计哲学](../PHILOSOPHY.md) · 角色自主性、信息差、遗忘和学习辅助的边界
+- [开发路线](../ROADMAP.md) · 已完成事项与下一阶段验收条件
+
+## 参与开发
+
+- [开发与验证](../CONTRIBUTING.md) · 本地构建、测试及提交前检查
+- [技术架构](../ARCHITECTURE.md) · 当前模块、信件生命周期和数据隔离
+- [参考索引](../REFERENCE.md) · 值得研究的外部项目与机制

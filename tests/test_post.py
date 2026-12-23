@@ -13,7 +13,7 @@ origin = "http://127.0.0.1:8765"
 
 class TestMail(unittest.TestCase):
     def test_people_and_worlds(self):
-        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"NEXT_DATA":root,"NEXT_DELAY":"300"}, clear=True):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"NEXT_DATA":root,"NEXT_DELAY":"300","NEXT_MODEL":"test","NEXT_API_KEY":"test","NEXT_BASE_URL":"http://127.0.0.1:1/v1"}, clear=True):
             app = make_app()
             with TestClient(app,base_url=origin,headers={"origin":origin}) as c:
                 def add(route, **params):
@@ -33,9 +33,38 @@ class TestMail(unittest.TestCase):
                     self.assertEqual(c.get(f"/api/letters/{person}").json(),[])
                 add("letters",person=ids[-1],body="New",request=str(uuid4()))
                 with app.state.engine.connect() as db:
-                    _,messages=context(db,db.execute(letters.select().where(letters.c.person==ids[-1])).one())
+                    messages=context(db,db.execute(letters.select().where(letters.c.person==ids[-1])).one())
                     self.assertIn("West",str(messages))
                     self.assertNotIn("Secret",str(messages))
                     self.assertNotIn("East",str(messages))
             with TestClient(make_app(),base_url=origin) as c:
                 self.assertEqual(len(c.get(f"/api/letters/{ids[0]}").json()),1)
+
+    def test_unconfigured_mailbox(self):
+        with tempfile.TemporaryDirectory() as root:
+            for env in ({}, {"NEXT_MODEL":"test"}, {"NEXT_API_KEY":"test"}):
+                with patch.dict(os.environ, {"NEXT_DATA":root, **env}, clear=True):
+                    with TestClient(make_app(),base_url=origin,headers={"origin":origin}) as c:
+                        self.assertFalse(c.get("/api/catalog").json()["configured"])
+                        data = {"person":1, "body":"Letter", "request":str(uuid4())}
+                        self.assertEqual(c.post("/api/letters", json=data).status_code,503)
+                        self.assertEqual(c.post("/api/retry/1",json={}).status_code,503)
+                        self.assertEqual(c.get("/api/letters/1").json(),[])
+
+    def test_provider_failure_preserves_only_original(self):
+        import asyncio
+        from app.post import step
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {
+            "NEXT_DATA":root, "NEXT_MODEL":"test", "NEXT_API_KEY":"test", "NEXT_DELAY":"3600"
+        }, clear=True):
+            app = make_app()
+            with TestClient(app, base_url=origin, headers={"origin": origin}) as c:
+                w = c.post("/api/worlds", json=dict(name="A", lore="B", language="C", render="D")).json()
+                p = c.post("/api/people", json=dict(world=w["id"], name="Ana", persona="Musician")).json()
+                sent = c.post("/api/letters", json=dict(person=p["id"], body="Hello", request=str(uuid4()))).json()
+                with patch("app.post.compose", side_effect=TimeoutError):
+                    with app.state.engine.begin() as db:
+                        db.execute(letters.update().values(due=0))
+                    asyncio.run(step(app.state.engine, 0))
+                rows = c.get(f"/api/letters/{p['id']}").json()
+                self.assertEqual([(r["id"], r["status"]) for r in rows], [(sent["id"], "failed")])

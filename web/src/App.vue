@@ -4,7 +4,7 @@ import {Orbit, Plus, Mail, Feather, Globe2} from 'lucide-vue-next'
 interface World {id:number; name:string;language:string;render:string;lore:string}
 interface Person {id:number;world:number;name:string;persona:string}
 interface Letter {id:number;reply_to:number|null;sent:number;due:number;body:string;status:string}
-const catalog=ref<{worlds:World[];people:Person[];demo:boolean;delay:number}>({worlds:[],people:[],demo:false,delay:0})
+const catalog=ref<{worlds:World[];people:Person[];configured:boolean;delay:number}>({worlds:[],people:[],configured:false,delay:0})
 const world=ref(0), person=ref(0), busy=ref(false), error=ref(''), ready=ref(false)
 const worlds=computed(()=>catalog.value.worlds), current=computed(()=>worlds.value.find(w=>w.id===world.value))
 const people=computed(()=>catalog.value.people.filter(p=>p.world===world.value))
@@ -47,6 +47,7 @@ async function submit(){
  await run(async()=>{
   const id=person.value,kind=mode.value
   if(kind==='写信'){
+   if(!catalog.value.configured)return
    const result=await api('letters',{person:id,body:draft.value,request:requestId.value})
    localStorage.removeItem('draft:'+id);draft.value='';requestId.value=uuid()
    active.value=result.id;editor.value?.close();await refresh();return
@@ -75,7 +76,7 @@ onMounted(()=>run(async()=>{
 onUnmounted(()=>clearInterval(timer))
 </script>
 <template>
-<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{catalog.demo?'演示回信 · 英语':'模型回信'}} · 单程 {{catalog.delay}} 秒</small></header>
+<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{catalog.configured?'单程 '+catalog.delay+' 秒':'未配置回信模型'}}</small></header>
 <div class="layout">
 <aside>
  <div class="row"><span>我的世界</span><button aria-label="新建世界" @click="edit('新建世界')"><Plus/></button></div>
@@ -96,7 +97,7 @@ onUnmounted(()=>clearInterval(timer))
  <div class="box" v-if="selected"><nav><button v-for="l in letters" :key="l.id" :class="{on:l.id===active}" @click="active=l.id">
  <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.body.slice(0,60)}}</strong></button></nav>
  <article><div class="row"><b>{{selected.reply_to?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
- <p>{{selected.body}}</p><v-btn v-if="selected.status==='failed'" :disabled="busy" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
+ <p>{{selected.body}}</p><v-btn v-if="selected.status==='failed'" :disabled="busy||!catalog.configured" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
  </article></div>
  <section v-else class="welcome"><Mail :size="42"/><h2>还没有往来信件</h2><p>写下今天最想和 {{pal.name}} 分享的一件事。</p></section>
  </template>
@@ -110,7 +111,8 @@ onUnmounted(()=>clearInterval(timer))
  </template>
  <textarea v-else aria-label="正文" placeholder="见字如面……" required maxlength="12000" rows="11" :readonly="busy" v-model="draft" @input="storeDraft"/>
  <p v-if="error" role="alert">{{error}}</p>
+ <p class="hint" v-if="mode==='写信'&&!catalog.configured">草稿保存在此浏览器。请在服务端设置 NEXT_MODEL 和 NEXT_API_KEY，重启后刷新页面即可寄信。</p>
  <div class="row"><button type="button" :disabled="busy" @click="editor?.close()">{{mode==='写信'?'稍后再写':'取消'}}</button>
- <v-btn type="submit" :disabled="busy">{{mode==='写信'?'寄出信件':'保存'}}</v-btn></div>
+ <v-btn type="submit" :disabled="busy||(mode==='写信'&&!catalog.configured)">{{mode==='写信'?'寄出信件':'保存'}}</v-btn></div>
 </form></dialog>
 </template>
