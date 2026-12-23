@@ -2,11 +2,15 @@
 import asyncio
 import os
 import time
+from uuid import uuid4
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy import (Column, Integer, String, Text, ForeignKey, MetaData,
                         Table, create_engine, select, event)
 from openai import AsyncOpenAI
 
 schema = MetaData()
+mailbox = Table("mailbox", schema, Column("slot", Integer, primary_key=True),
+    Column("identity", String, nullable=False))
 worlds = Table("worlds", schema,
     Column("id", Integer, primary_key=True),
     Column("name", String, nullable=False), Column("lore", Text, nullable=False),
@@ -30,6 +34,8 @@ def database(path):
         connection.execute("PRAGMA foreign_keys=ON")
 
     schema.create_all(engine)
+    with engine.begin() as db:
+        db.execute(insert(mailbox).values(slot=1, identity=str(uuid4())).on_conflict_do_nothing(index_elements=["slot"]))
     return engine
 
 

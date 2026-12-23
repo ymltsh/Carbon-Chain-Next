@@ -16,6 +16,7 @@ class TestMail(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"NEXT_DATA":root,"NEXT_DELAY":"300","NEXT_MODEL":"test","NEXT_API_KEY":"test","NEXT_BASE_URL":"http://127.0.0.1:1/v1"}, clear=True):
             app = make_app()
             with TestClient(app,base_url=origin,headers={"origin":origin}) as c:
+                c.headers["X-Mailbox-ID"] = c.get("/api/catalog").json()["mailbox"]
                 def add(route, **params):
                     response = c.post("/api/"+route,json=params)
                     self.assertEqual(response.status_code,200,response.text)
@@ -38,6 +39,7 @@ class TestMail(unittest.TestCase):
                     self.assertNotIn("Secret",str(messages))
                     self.assertNotIn("East",str(messages))
             with TestClient(make_app(),base_url=origin) as c:
+                c.headers["X-Mailbox-ID"] = c.get("/api/catalog").json()["mailbox"]
                 self.assertEqual(len(c.get(f"/api/letters/{ids[0]}").json()),1)
 
     def test_unconfigured_mailbox(self):
@@ -45,6 +47,7 @@ class TestMail(unittest.TestCase):
             for env in ({}, {"NEXT_MODEL":"test"}, {"NEXT_API_KEY":"test"}):
                 with patch.dict(os.environ, {"NEXT_DATA":root, **env}, clear=True):
                     with TestClient(make_app(),base_url=origin,headers={"origin":origin}) as c:
+                        c.headers["X-Mailbox-ID"] = c.get("/api/catalog").json()["mailbox"]
                         self.assertFalse(c.get("/api/catalog").json()["configured"])
                         data = {"person":1, "body":"Letter", "request":str(uuid4())}
                         self.assertEqual(c.post("/api/letters", json=data).status_code,503)
@@ -59,6 +62,7 @@ class TestMail(unittest.TestCase):
         }, clear=True):
             app = make_app()
             with TestClient(app, base_url=origin, headers={"origin": origin}) as c:
+                c.headers["X-Mailbox-ID"] = c.get("/api/catalog").json()["mailbox"]
                 w = c.post("/api/worlds", json=dict(name="A", lore="B", language="C", render="D")).json()
                 p = c.post("/api/people", json=dict(world=w["id"], name="Ana", persona="Musician")).json()
                 sent = c.post("/api/letters", json=dict(person=p["id"], body="Hello", request=str(uuid4()))).json()

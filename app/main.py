@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
-from .post import database, worlds, people, letters, worker
+from .post import database, mailbox, worlds, people, letters, worker
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
@@ -55,6 +55,8 @@ def make_app():
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         engine = database(root / "post.db")
         app.state.engine = engine
+        with engine.connect() as db:
+            app.state.mailbox = db.scalar(select(mailbox.c.identity).where(mailbox.c.slot == 1))
         task = asyncio.create_task(worker(engine, delay)) if configured else None
         try:
             yield
@@ -84,6 +86,10 @@ def make_app():
             expected = b"Basic " + b64encode(("carbon:" + password).encode())
             if not secrets.compare_digest(req.headers.get("authorization", "").encode(), expected):
                 return Response(status_code=401, headers={"WWW-Authenticate":'Basic realm="Carbon Chain Next"'})
+        # A tab is bound to the database it opened, not to reusable integer IDs.
+        if req.url.path.startswith("/api/") and req.url.path != "/api/catalog":
+            if req.headers.get("x-mailbox-id") != app.state.mailbox:
+                return Response(status_code=409, headers={"X-Mailbox-Changed":"1", "Cache-Control":"no-store"})
         res = await call_next(req)
         res.headers["Cache-Control"] = "no-store"
         res.headers["X-Frame-Options"] = "DENY"
@@ -92,7 +98,7 @@ def make_app():
     @app.get("/api/catalog")
     def catalog():
         with app.state.engine.connect() as db:
-            return {"worlds": [dict(x) for x in db.execute(select(worlds)).mappings()],
+            return {"mailbox": app.state.mailbox, "worlds": [dict(x) for x in db.execute(select(worlds)).mappings()],
                     "people": [dict(x) for x in db.execute(select(people)).mappings()],
                     "configured": configured, "delay": delay}
 
