@@ -351,6 +351,9 @@ def make_app():
             db.execute(failures.delete().where(failures.c.letter==letter))
         return {"ok":True}
 
+    from .creative_api import install as install_creative
+    install_creative(app)
+
     dist = Path(__file__).resolve().parents[1] / "web" / "dist"
     if dist.exists():
         app.mount("/", StaticFiles(directory=dist, html=True))

@@ -2,6 +2,7 @@
 import {ref, computed, onMounted, onUnmounted} from 'vue'
 import ModelSettings from './ModelSettings.vue'
 import RuntimeSettings from './RuntimeSettings.vue'
+import CreativeImport from './CreativeImport.vue'
 import {loadDraft, changeDraft, acknowledge, type Draft} from './drafts'
 import {Orbit, Plus, Mail, Feather, Globe2} from 'lucide-vue-next'
 interface World {id:number; name:string;language:string;render:string;lore:string;identity:string}
@@ -24,6 +25,8 @@ const existingForm=computed(()=>mode.value==='编辑世界'||mode.value==='编�
 let editSession=0
 const configDialog=ref<HTMLDialogElement>(),showConfig=ref(false)
 const runtimeDialog=ref<HTMLDialogElement>(),showRuntime=ref(false)
+const creativeDialog=ref<HTMLDialogElement>(),showCreative=ref(false)
+async function imported(id:number){await updateCatalog();choose(id)}
 const canSend=computed(()=>!!pal.value?.configured)
 async function updateCatalog(){catalog.value=await api('catalog');await refresh()}
 async function reroute(){
@@ -147,7 +150,7 @@ onMounted(()=>run(async()=>{
 onUnmounted(()=>clearInterval(timer))
 </script>
 <template>
-<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{(pal?canSend:catalog.configured)?'单程 '+catalog.delay+' 秒':'未配置回信模型'}}</small> <button v-if="ready" type="button" @click="showConfig=true;configDialog?.showModal()">模型配置</button> <button v-if="ready" type="button" @click="showRuntime=true;runtimeDialog?.showModal()">服务设置</button></header>
+<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{(pal?canSend:catalog.configured)?'单程 '+catalog.delay+' 秒':'未配置回信模型'}}</small> <button v-if="ready" type="button" @click="showConfig=true;configDialog?.showModal()">模型配置</button> <button v-if="ready" type="button" @click="showRuntime=true;runtimeDialog?.showModal()">服务设置</button> <button v-if="ready&&current" @click="showCreative=true;creativeDialog?.showModal()">创作资源</button></header>
 <div class="layout">
 <aside>
  <div class="row"><span>我的世界</span><button aria-label="新建世界" @click="edit('新建世界')"><Plus/></button></div>
@@ -196,4 +199,5 @@ onUnmounted(()=>clearInterval(timer))
 </form></dialog>
 <dialog ref="configDialog" @close="showConfig=false"><ModelSettings v-if="showConfig" :api="api" :people="catalog.people" @close="configDialog?.close()" @changed="run(updateCatalog)"/></dialog>
 <dialog ref="runtimeDialog" @close="showRuntime=false"><RuntimeSettings v-if="showRuntime" :api="api" @close="runtimeDialog?.close()"/></dialog>
+<dialog ref="creativeDialog" @close="showCreative=false"><CreativeImport v-if="showCreative" :api="api" :world="world" :person="person" :world-name="current?.name||''" :person-name="pal?.name||''" @changed="imported" @close="creativeDialog?.close()"/></dialog>
 </template>

@@ -8,6 +8,7 @@ from sqlalchemy import (Column, Integer, String, Text, ForeignKey,
                         Table, create_engine, select, event, and_, or_, case)
 import httpx
 from .db import schema
+from .creative import enrich_context
 from .providers import bound, remember_environment
 from openai import AsyncOpenAI, APITimeoutError, APIConnectionError, APIStatusError
 
@@ -87,7 +88,7 @@ def context(db, letter):
         remaining -= len(row.body)
     messages = [{"role": "system", "content": prompt}, *reversed(history),
                 {"role": "user", "content": letter.body}]
-    return messages
+    return enrich_context(db,p.id,messages)
 
 
 class EmptyReply(ValueError):
