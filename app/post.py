@@ -17,6 +17,8 @@ worlds = Table("worlds", schema,
     Column("id", Integer, primary_key=True),
     Column("name", String, nullable=False), Column("lore", Text, nullable=False),
     Column("language", String, nullable=False), Column("render", String, nullable=False))
+identities = Table("world_identities", schema,
+    Column("world",ForeignKey("worlds.id"),primary_key=True), Column("identity",Text,nullable=False))
 people = Table("people", schema, Column("id", Integer, primary_key=True),
     Column("world", ForeignKey("worlds.id"), nullable=False),
     Column("name", String, nullable=False), Column("persona", Text, nullable=False))
@@ -60,6 +62,9 @@ def context(db, letter):
         "从自身经历出发，保留独立判断。不了解的事可以询问，不虚构共同经历。"
         "只理解设定允许你掌握的语言。无法理解时如实表达。不要主动批改语法。"
     )
+    identity = db.scalar(select(identities.c.identity).where(identities.c.world==w.id))
+    if identity:
+        prompt += f"\n这位笔友在此世界选择向你公开的身份：{identity}。这不是已经发生过的共同经历。"
     # The pal knows replies they have already written even on the return trip.
     # Only originals delivered before this one can enter this actor's history.
     prior = letters.alias("original")

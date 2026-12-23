@@ -13,9 +13,9 @@ from fastapi.responses import Response, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints, Field, SecretStr, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.dialects.sqlite import insert
-from .post import database, mailbox, worlds, people, letters, failures, worker, compose, failure_category
+from .post import database, mailbox, worlds, identities, people, letters, failures, worker, compose, failure_category
 from .providers import (profiles, providers, bindings, effective, routes, queued_routes, bind, bound,
                         base_url as checked_url)
 
@@ -28,12 +28,36 @@ class World(BaseModel):
     language: Name
     render: Name
     lore: Body
+    identity: str = Field(default="", max_length=12000)
 
 
 class Person(BaseModel):
     world: int
     name: Name
     persona: Body
+
+
+class WorldEdit(BaseModel):
+    before: World
+    value: World
+
+
+class PersonEdit(BaseModel):
+    before: Person
+    value: Person
+
+
+def world_query():
+    return select(worlds,func.coalesce(identities.c.identity,"").label("identity")).outerjoin(
+        identities,identities.c.world==worlds.c.id)
+
+
+def save_identity(db, world, identity):
+    if identity.strip():
+        db.execute(insert(identities).values(world=world,identity=identity).on_conflict_do_update(
+            index_elements=["world"],set_={"identity":identity}))
+    else:
+        db.execute(identities.delete().where(identities.c.world==world))
 
 
 class Letter(BaseModel):
@@ -154,7 +178,7 @@ def make_app():
             delivery = ("unconfigured" if not app.state.gate.is_set() else
                         "stopped" if task is not None and task.done() else app.state.health["status"])
             return {"mailbox": app.state.mailbox, "delivery": delivery,
-                    "worlds": [dict(x) for x in db.execute(select(worlds)).mappings()],
+                    "worlds": [dict(x) for x in db.execute(world_query()).mappings()],
                     "people": pals, "configured": bool(default and default.ready), "delay": delay}
 
     @app.get("/api/settings")
@@ -225,7 +249,21 @@ def make_app():
     @app.post("/api/worlds")
     def world(v: World):
         with app.state.engine.begin() as db:
-            return {"id": db.execute(worlds.insert().values(**v.model_dump())).lastrowid}
+            wid=db.execute(worlds.insert().values(**v.model_dump(exclude={"identity"}))).lastrowid
+            save_identity(db,wid,v.identity)
+            return {"id":wid}
+
+    @app.post("/api/worlds/{wid}")
+    def edit_world(wid: int, v: WorldEdit):
+        with app.state.engine.begin() as db:
+            row=db.execute(world_query().where(worlds.c.id==wid)).mappings().first()
+            if row is None:
+                raise HTTPException(404)
+            if any(row[k]!=value for k,value in v.before.model_dump().items()):
+                raise HTTPException(409,"世界设定已变更；请重新打开后编辑。")
+            db.execute(worlds.update().where(worlds.c.id==wid).values(**v.value.model_dump(exclude={"identity"})))
+            save_identity(db,wid,v.value.identity)
+            return {"id":wid}
 
     @app.post("/api/people")
     def person(v: Person):
@@ -233,6 +271,19 @@ def make_app():
             if db.scalar(select(worlds.c.id).where(worlds.c.id == v.world)) is None:
                 raise HTTPException(404)
             return {"id": db.execute(people.insert().values(**v.model_dump())).lastrowid}
+
+    @app.post("/api/people/{pid}")
+    def edit_person(pid: int, v: PersonEdit):
+        with app.state.engine.begin() as db:
+            row=db.execute(select(people).where(people.c.id==pid)).mappings().first()
+            if row is None:
+                raise HTTPException(404)
+            if v.value.world!=row["world"]:
+                raise HTTPException(422,"不能把已有通信记录的角色移到另一个世界。")
+            if any(row[k]!=value for k,value in v.before.model_dump().items()):
+                raise HTTPException(409,"笔友设定已变更；请重新打开后编辑。")
+            db.execute(people.update().where(people.c.id==pid).values(name=v.value.name,persona=v.value.persona))
+            return {"id":pid}
 
     @app.get("/api/letters/{person}")
     def inbox(person: int):

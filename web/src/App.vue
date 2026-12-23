@@ -3,7 +3,7 @@ import {ref, computed, onMounted, onUnmounted} from 'vue'
 import ModelSettings from './ModelSettings.vue'
 import {loadDraft, changeDraft, acknowledge, type Draft} from './drafts'
 import {Orbit, Plus, Mail, Feather, Globe2} from 'lucide-vue-next'
-interface World {id:number; name:string;language:string;render:string;lore:string}
+interface World {id:number; name:string;language:string;render:string;lore:string;identity:string}
 interface Person {id:number;world:number;name:string;persona:string;configured:boolean}
 interface Letter {id:number;reply_to:number|null;sent:number;due:number;body:string;status:string;failure:string|null;needs_route:boolean}
 const catalog=ref<{mailbox:string;worlds:World[];people:Person[];configured:boolean;delay:number}>({mailbox:'',worlds:[],people:[],configured:false,delay:0})
@@ -17,6 +17,10 @@ const draft=ref<Draft>(), locked=ref(false)
 const mailboxWarning='此地址已切换信箱，已暂停提交。当前草稿仍可复制；准备好后刷新以打开新信箱。'
 const selected=computed(()=>letters.value.find(l=>l.id===active.value))
 const editor=ref<HTMLDialogElement>(),mode=ref(''),name=ref(''),notes=ref(''),language=ref('大陆通用语'),render=ref('英语')
+const identity=ref(''), editingWorld=ref<World>(), editingPal=ref<Person>()
+const worldForm=computed(()=>mode.value==='新建世界'||mode.value==='编辑世界')
+const existingForm=computed(()=>mode.value==='编辑世界'||mode.value==='编辑笔友')
+let editSession=0
 const configDialog=ref<HTMLDialogElement>(),showConfig=ref(false)
 const canSend=computed(()=>!!pal.value?.configured)
 async function updateCatalog(){catalog.value=await api('catalog');await refresh()}
@@ -40,7 +44,10 @@ async function api(path:string,data?:object){
  if(res.headers.get('X-Mailbox-Changed')==='1'){
   locked.value=true;seq++;throw Error(mailboxWarning)
  }
- if(!res.ok)throw Error('请求失败（'+res.status+'），请检查输入和服务状态。')
+ if(!res.ok){
+  const problem=await res.json().catch(()=>null)
+  throw Error(typeof problem?.detail==='string'?problem.detail:'请求失败（'+res.status+'），请检查输入和服务状态。')
+ }
  const value=await res.json()
  if(path==='catalog' && catalog.value.mailbox && value.mailbox!==catalog.value.mailbox){
   locked.value=true;seq++;throw Error(mailboxWarning)
@@ -72,7 +79,16 @@ async function refresh(){
  letters.value=rows.reverse()
  if(!active.value)active.value=rows[0]?.id||0
 }
-function edit(kind:string){mode.value=kind;name.value='';notes.value='';error.value='';editor.value?.showModal()}
+function edit(kind:string){
+ ++editSession;mode.value=kind;error.value=''
+ editingWorld.value=kind==='编辑世界' && current.value?{...current.value}:undefined
+ editingPal.value=kind==='编辑笔友' && pal.value?{...pal.value}:undefined
+ name.value=editingWorld.value?.name??editingPal.value?.name??''
+ notes.value=editingWorld.value?.lore??editingPal.value?.persona??''
+ language.value=editingWorld.value?.language??'大陆通用语';render.value=editingWorld.value?.render??'英语'
+ identity.value=editingWorld.value?.identity??''
+ editor.value?.showModal()
+}
 async function submit(){
  await run(async()=>{
   const id=person.value,kind=mode.value
@@ -89,10 +105,23 @@ async function submit(){
    }
    return
   }
-  const w=kind==='新建世界'
-  const result=await api(w?'worlds':'people',w?{name:name.value,lore:notes.value,language:language.value,render:render.value}:{name:name.value,persona:notes.value,world:world.value})
+  const session=editSession, wid=world.value, isWorld=worldForm.value
+  const before=isWorld?editingWorld.value:editingPal.value
+  const value=isWorld?{name:name.value,lore:notes.value,language:language.value,render:render.value,identity:identity.value}
+                     :{name:name.value,persona:notes.value,world:wid}
+  const route=isWorld?'worlds':'people'
+  let result
+  try{result=await api(before?route+'/'+before.id:route,before?{before,value}:value)}
+  catch(e){
+   // Preserve the current form; reopening after a conflict uses fresh settings.
+   if(before)await api('catalog').then(v=>catalog.value=v).catch(()=>{})
+   throw e
+  }
   catalog.value=await api('catalog')
-  if(w)switchWorld(result.id);else choose(result.id)
+  if(session!==editSession)return
+  if(world.value===wid && person.value===id && !before){
+   if(isWorld)switchWorld(result.id);else choose(result.id)
+  }
   editor.value?.close()
  })
 }
@@ -122,6 +151,7 @@ onUnmounted(()=>clearInterval(timer))
  <div class="row"><span>我的世界</span><button aria-label="新建世界" @click="edit('新建世界')"><Plus/></button></div>
  <select v-if="current" :value="world" @change="switchWorld(Number(($event.target as HTMLSelectElement).value))"><option v-for="w in worlds" :key="w.id" :value="w.id">{{w.name}}</option></select>
  <button v-else @click="edit('新建世界')">添加第一个世界</button>
+ <button v-if="current" @click="edit('编辑世界')">编辑世界</button>
  <div v-if="current" class="row"><span>通信笔友</span><button aria-label="添加笔友" @click="edit('添加笔友')"><Plus/></button></div>
  <button class="pal" v-for="p in people" :key="p.id" :class="{on:person===p.id}" @click="choose(p.id)"><Mail :size="17"/>{{p.name}}</button>
 </aside>
@@ -134,6 +164,7 @@ onUnmounted(()=>clearInterval(timer))
  <v-btn @click="edit(current?'添加笔友':'新建世界')">{{current?'添加笔友':'新建世界'}}</v-btn></section>
  <template v-if="pal">
  <div class="row"><div><h1>{{pal.name}}</h1><small>{{current?.name}} / {{current?.language}} · {{current?.render}}</small></div>
+ <button @click="edit('编辑笔友')">编辑笔友</button>
  <v-btn @click="edit('写信')"><Feather :size="17"/>{{draft?.body?'继续写信':'写信'}}</v-btn></div>
  <div class="box" v-if="selected"><nav><button v-for="l in letters" :key="l.id" :class="{on:l.id===active}" @click="active=l.id">
  <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.body.slice(0,60)}}</strong></button></nav>
@@ -147,8 +178,10 @@ onUnmounted(()=>clearInterval(timer))
  <h2>{{mode==='写信'?'致 '+pal?.name:mode}}</h2>
  <template v-if="mode!=='写信'">
  <label>名称<input required maxlength="80" v-model.trim="name"/></label>
- <template v-if="mode==='新建世界'"><label>世界内语言<input required maxlength="80" v-model.trim="language"/></label><label>实际书写语言<input required maxlength="80" v-model.trim="render"/></label></template>
- <label>{{mode==='新建世界'?'世界背景':'人物设定'}}<textarea required maxlength="12000" v-model.trim="notes" rows="5"/></label>
+ <template v-if="worldForm"><label>世界内语言<input required maxlength="80" v-model.trim="language"/></label><label>实际书写语言<input required maxlength="80" v-model.trim="render"/></label></template>
+ <label>{{worldForm?'世界背景':'人物设定'}}<textarea required maxlength="12000" v-model.trim="notes" rows="5"/></label>
+ <label v-if="worldForm">我在此世界的公开身份（可选）<textarea maxlength="12000" v-model="identity" rows="2"/></label>
+ <p v-if="existingForm" class="hint">修改将用于尚未开始生成的回信。已寄原文与已生成回信保持不变。</p>
  </template>
  <textarea v-else-if="draft" aria-label="正文" placeholder="见字如面……" required maxlength="12000" rows="11" :value="draft.body" @input="changeDraft(draft,($event.target as HTMLTextAreaElement).value)"/>
  <p v-if="locked" role="alert">{{mailboxWarning}}</p>
