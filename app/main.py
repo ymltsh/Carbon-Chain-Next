@@ -354,6 +354,9 @@ def make_app():
     from .creative_api import install as install_creative
     install_creative(app)
 
+    from .study import router as study_router
+    app.include_router(study_router)
+
     dist = Path(__file__).resolve().parents[1] / "web" / "dist"
     if dist.exists():
         app.mount("/", StaticFiles(directory=dist, html=True))

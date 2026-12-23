@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {ref, computed, onMounted, onUnmounted} from 'vue'
+import LetterStudy from './LetterStudy.vue'
 import ModelSettings from './ModelSettings.vue'
 import RuntimeSettings from './RuntimeSettings.vue'
 import CreativeImport from './CreativeImport.vue'
@@ -7,7 +8,7 @@ import {loadDraft, changeDraft, acknowledge, type Draft} from './drafts'
 import {Orbit, Plus, Mail, Feather, Globe2} from 'lucide-vue-next'
 interface World {id:number; name:string;language:string;render:string;lore:string;identity:string}
 interface Person {id:number;world:number;name:string;persona:string;configured:boolean}
-interface Letter {id:number;reply_to:number|null;sent:number;due:number;body:string;status:string;failure:string|null;needs_route:boolean}
+interface Letter {id:number;request:string|null;reply_to:number|null;sent:number;due:number;body:string;status:string;failure:string|null;needs_route:boolean}
 const catalog=ref<{mailbox:string;worlds:World[];people:Person[];configured:boolean;delay:number}>({mailbox:'',worlds:[],people:[],configured:false,delay:0})
 const world=ref(0), person=ref(0), busy=ref(false), error=ref(''), ready=ref(false)
 const worlds=computed(()=>catalog.value.worlds), current=computed(()=>worlds.value.find(w=>w.id===world.value))
@@ -23,6 +24,7 @@ const identity=ref(''), editingWorld=ref<World>(), editingPal=ref<Person>()
 const worldForm=computed(()=>mode.value==='新建世界'||mode.value==='编辑世界')
 const existingForm=computed(()=>mode.value==='编辑世界'||mode.value==='编辑笔友')
 let editSession=0
+const study=ref<InstanceType<typeof LetterStudy>>(),studyEnabled=ref(false)
 const configDialog=ref<HTMLDialogElement>(),showConfig=ref(false)
 const runtimeDialog=ref<HTMLDialogElement>(),showRuntime=ref(false)
 const creativeDialog=ref<HTMLDialogElement>(),showCreative=ref(false)
@@ -150,7 +152,7 @@ onMounted(()=>run(async()=>{
 onUnmounted(()=>clearInterval(timer))
 </script>
 <template>
-<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{(pal?canSend:catalog.configured)?'单程 '+catalog.delay+' 秒':'未配置回信模型'}}</small> <button v-if="ready" type="button" @click="showConfig=true;configDialog?.showModal()">模型配置</button> <button v-if="ready" type="button" @click="showRuntime=true;runtimeDialog?.showModal()">服务设置</button> <button v-if="ready&&current" @click="showCreative=true;creativeDialog?.showModal()">创作资源</button></header>
+<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{(pal?canSend:catalog.configured)?'单程 '+catalog.delay+' 秒':'未配置回信模型'}}</small> <button v-if="ready" type="button" @click="showConfig=true;configDialog?.showModal()">模型配置</button> <button v-if="ready" type="button" @click="showRuntime=true;runtimeDialog?.showModal()">服务设置</button> <button v-if="ready&&current" @click="showCreative=true;creativeDialog?.showModal()">创作资源</button> <button v-if="ready" @click="study?.settings()">学习设置</button></header>
 <div class="layout">
 <aside>
  <div class="row"><span>我的世界</span><button aria-label="新建世界" @click="edit('新建世界')"><Plus/></button></div>
@@ -175,6 +177,7 @@ onUnmounted(()=>clearInterval(timer))
  <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.body.slice(0,60)}}</strong></button></nav>
  <article><div class="row"><b>{{selected.reply_to?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
  <p>{{selected.body}}</p><p v-if="selected.failure" class="hint">{{failureText[selected.failure]}}</p><v-btn v-if="selected.needs_route" :disabled="busy||locked||!canSend" @click="run(reroute)">选择当前模型重新投递</v-btn><v-btn v-else-if="selected.status==='failed'" :disabled="busy||locked" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
+ <button v-if="studyEnabled && selected.request && !selected.reply_to" type="button" @click="study?.review(person,selected.id,selected.body)">复盘这封信</button>
  </article></div>
  <section v-else class="welcome"><Mail :size="42"/><h2>还没有往来信件</h2><p>写下今天最想和 {{pal.name}} 分享的一件事。</p></section>
  </template>
@@ -200,4 +203,5 @@ onUnmounted(()=>clearInterval(timer))
 <dialog ref="configDialog" @close="showConfig=false"><ModelSettings v-if="showConfig" :api="api" :people="catalog.people" @close="configDialog?.close()" @changed="run(updateCatalog)"/></dialog>
 <dialog ref="runtimeDialog" @close="showRuntime=false"><RuntimeSettings v-if="showRuntime" :api="api" @close="runtimeDialog?.close()"/></dialog>
 <dialog ref="creativeDialog" @close="showCreative=false"><CreativeImport v-if="showCreative" :api="api" :world="world" :person="person" :world-name="current?.name||''" :person-name="pal?.name||''" @changed="imported" @close="creativeDialog?.close()"/></dialog>
+<LetterStudy v-if="ready" ref="study" :api="api" @available="studyEnabled=$event"/>
 </template>
