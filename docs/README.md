@@ -1,6 +1,6 @@
 # Carbon Chain Next 文档
 
-[项目首页](../README.md) · [提交问题](https://github.com/ymltsh/Carbon-Chain-Next/issues)
+[项目首页](../README.md) · [开发交接](../NEXT_STEP.md) · [提交问题](https://github.com/ymltsh/Carbon-Chain-Next/issues)
 
 ## 使用信箱
 

@@ -2,7 +2,7 @@
 
 当前重点是 **M1 第一封信**。已勾选表示已有实现；真实供应商联调与目标设备验收单独列出。
 
-[产品设计](DESIGN.md) · [开发与验证](CONTRIBUTING.md) · [文档索引](docs/README.md)
+[开发交接](NEXT_STEP.md) · [产品设计](DESIGN.md) · [开发与验证](CONTRIBUTING.md) · [文档索引](docs/README.md)
 
 ## M0 基础工程
 
