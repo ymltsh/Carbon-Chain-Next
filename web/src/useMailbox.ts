@@ -1,4 +1,5 @@
 import {ref, computed, onMounted, onUnmounted} from 'vue'
+import {decodeRoute} from './workspaceRoute'
 import {loadDraft, acknowledge, type Draft} from './drafts'
 export interface World {id:number; name:string;language:string;render:string;lore:string;identity:string}
 export interface Person {id:number;world:number;name:string;persona:string;configured:boolean}
@@ -28,7 +29,8 @@ const draft=ref<Draft>(), locked=ref(false)
 const mailboxWarning='此地址已切换信箱，已暂停提交。当前草稿仍可复制；准备好后刷新以打开新信箱。'
 const selected=computed<Letter|undefined>(()=>meta.value&&reading.value!==undefined?{...meta.value,body:reading.value}:undefined)
 const canSend=computed(()=>!!pal.value?.configured)
-async function updateCatalog(){catalog.value=await api('catalog');await refresh()}
+let catalogSeq=0
+async function updateCatalog(){const token=++catalogSeq,next=await api('catalog');if(!locked.value&&token===catalogSeq){catalog.value=next;await refresh()}}
 async function reroute(){
  const letter=selected.value, id=person.value
  if(!letter||!letter.needs_route)return
@@ -80,10 +82,10 @@ function restoreView(id:number){
   }
  }catch{}
 }
-function choose(id:number){
+function choose(id:number,view?:{offset:number;active:number}){
  person.value=id;active.value=0;letters.value=[];meta.value=undefined;body.value=undefined
  offset.value=0;total.value=0;loadingList.value=!!id;++seq;++detailSeq;pageTag=tagKey=pendingPage=pendingDetail=''
- if(id){restoreView(id);rememberView()}
+ if(id){if(view){offset.value=view.offset;active.value=view.active}else restoreView(id);rememberView()}
  const key=catalog.value.mailbox+':'+id
  if(id){
   let entry=drafts.get(key)
@@ -105,7 +107,7 @@ async function loadDetail(){
 }
 function selectLetter(item:Summary){
  if(active.value!==item.id){active.value=item.id;body.value=undefined;++detailSeq;pendingDetail=''}
- meta.value=item;rememberView();void loadDetail().catch(()=>error.value='暂时无法读取信件正文')
+ meta.value=item;rememberView();const id=person.value;void loadDetail().catch(()=>{if(person.value===id&&active.value===item.id&&!locked.value)error.value='暂时无法读取信件正文'})
 }
 async function flip(delta:number){
  const next=offset.value+delta*pageSize.value
@@ -160,10 +162,18 @@ function label(l:Pick<Summary,'status'|'due'|'needs_route'>){
 
 let timer:number|undefined
 const initialize=()=>run(async()=>{
- catalog.value=await api('catalog');ready.value=true
- let saved=0;try{saved=Number(sessionStorage.getItem(viewKey()))}catch{}
- const remembered=catalog.value.people.find(p=>p.id===saved)
- if(remembered){world.value=remembered.world;choose(remembered.id)}else switchWorld(worlds.value[0]?.id||0)
+ catalog.value=await api('catalog')
+ const route=decodeRoute(location.hash)
+ if(route.box){
+  const w=route.box===catalog.value.mailbox?worlds.value.find(x=>x.id===route.world):undefined
+  const p=catalog.value.people.find(x=>x.id===route.person&&x.world===w?.id)
+  world.value=w?.id||0;choose(p?.id||0,{offset:p?route.offset:0,active:p?route.letter:0})
+ }else{
+  let saved=0;try{saved=Number(sessionStorage.getItem(viewKey()))}catch{}
+  const remembered=catalog.value.people.find(p=>p.id===saved)
+  if(remembered){world.value=remembered.world;choose(remembered.id)}else switchWorld(worlds.value[0]?.id||0)
+ }
+ ready.value=true
  if(timer===undefined)timer=window.setInterval(()=>{now.value=Date.now()/1000;void refresh(false).catch(()=>{if(!locked.value)error.value='暂时无法收信'})},2000)
 })
 onMounted(initialize)

@@ -1,5 +1,5 @@
 """P1 real UI acceptance on an isolated synthetic interrupted database."""
-from browser_navigation import open_setting
+from browser_navigation import open_setting,return_mail
 import asyncio
 import os
 import socket
@@ -76,8 +76,9 @@ async def main():
                         await open_setting(page,"自主笔友")
                         await page.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
                         await expect(page.get_by_text("当前没有计划。")).to_be_visible()
+                        await page.get_by_role("button",name="执行记录",exact=True).click()
                         await expect(page.get_by_text("interrupted",exact=True)).to_be_visible()
-                        await page.get_by_role("region",name="自主笔友设置").get_by_role("button",name="关闭").click()
+                        await return_mail(page)
                     print("PASS Chromium",browser.version,"interrupted plan visible as recoverable failure; no model configured or called.")
                     await browser.close()
         finally:

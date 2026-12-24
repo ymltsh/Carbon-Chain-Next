@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {ref,watch,onMounted,computed} from 'vue'
+import {ref,watch,onUnmounted,computed,nextTick} from 'vue'
+import {BookOpen, CheckCircle2, FileJson, FileSearch, LibraryBig} from 'lucide-vue-next'
 type Kind='card'|'book'|'preset'
 type Entry={secondary?:string[],secondary_logic?:number,text:string,keys:string[]|null,order:number,depth:number|null}
 type Plan={summary:{book_total:number,book_accepted:number,skipped:Record<string,number>,entries_over_budget:number},applicable:boolean,card:null|{name:string,persona:string},entries:Entry[],notes:string[],budget:number}
@@ -8,62 +9,146 @@ const emit=defineEmits<{close:[],changed:[person:number]}>()
 const kind=ref<Kind>('card'),source=ref(''),group=ref(1),budget=ref(6000),plan=ref<Plan>(),pending=ref(false),notice=ref('')
 const saved=ref<{kind:'book'|'preset',count:number}[]>([])
 const names={card:'角色卡',book:'世界书',preset:'酒馆预设'}
-const fingerprint=ref(''),request=ref('')
+const fingerprint=ref(''),request=ref(''), fileKey=ref(0)
+const loaded=ref(false), loadFailed=ref(false), previewSection=ref<HTMLElement>()
+let epoch=0, fileEpoch=0
+const current=(token:number)=>token===epoch
 const payload=computed(()=>({source:source.value,world:props.world,person:kind.value==='card'?null:props.person,kind:kind.value,group:group.value-1,budget:budget.value}))
-watch(payload,()=>{plan.value=undefined;notice.value='';request.value=''})
-async function refresh(){saved.value=props.person?(await props.api('creative/'+props.person)).assets:[]}
-onMounted(()=>refresh().catch(()=>notice.value='无法读取已导入资源。'))
+watch(payload,()=>{plan.value=undefined;notice.value='';request.value='';fingerprint.value=''},{flush:'sync'})
+async function refresh(token=epoch){
+ const id=props.person
+ const assets=id?(await props.api('creative/'+id)).assets:[]
+ if(current(token)){saved.value=assets;loaded.value=true;loadFailed.value=false}
+}
+watch([()=>props.world,()=>props.person],()=>{
+ const token=++epoch;++fileEpoch
+ // Invalidate old input and async operations before accepting a new scope.
+ source.value='';kind.value='card';group.value=1;budget.value=6000;plan.value=undefined;request.value='';fingerprint.value='';saved.value=[];pending.value=false;notice.value='';loaded.value=false;loadFailed.value=false;fileKey.value++
+ void refresh(token).catch(()=>{if(current(token)){loadFailed.value=true;notice.value='无法读取已导入资源。'}})
+},{immediate:true,flush:'sync'})
+onUnmounted(()=>{++epoch;++fileEpoch})
 async function file(e:Event){
- const f=(e.target as HTMLInputElement).files?.[0];if(!f)return
+ const f=(e.target as HTMLInputElement).files?.[0], token=epoch, fileToken=++fileEpoch
+ if(!f||pending.value)return
+ source.value=''
  if(f.size>1048576){notice.value='文件超过 1 MiB。';return}
- try{source.value=await f.text()}catch{notice.value='无法读取文件。'}
+ pending.value=true
+ try{const data=await f.text();if(current(token)&&fileToken===fileEpoch)source.value=data}
+ catch{if(current(token))notice.value='无法读取文件。'}
+ finally{if(current(token)&&fileToken===fileEpoch)pending.value=false}
 }
 async function preview(){
+ if(pending.value||!source.value.trim()||!props.world)return
  pending.value=true;notice.value='';plan.value=undefined
- const snapshot=JSON.stringify(payload.value)
+ const token=epoch,snapshot=JSON.stringify(payload.value)
  try{const r=await props.api('creative/preview',payload.value)
-  if(JSON.stringify(payload.value)===snapshot){plan.value=r;fingerprint.value=snapshot
+  if(current(token)&&JSON.stringify(payload.value)===snapshot){plan.value=r;fingerprint.value=snapshot
    const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128
-   request.value=Array.from(b,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('')}
- }catch(e){notice.value='无法预览：请检查 JSON 类型、字段、文件大小和排序组。'+String(e)}
- finally{pending.value=false}
+   request.value=Array.from(b,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('');await nextTick();if(current(token)&&JSON.stringify(payload.value)===snapshot)previewSection.value?.focus()}
+ }catch(e){if(current(token))notice.value='无法预览：请检查 JSON 类型、字段、文件大小和排序组。'+String(e)}
+ finally{if(current(token))pending.value=false}
 }
 async function apply(){
  if(!plan.value?.applicable||fingerprint.value!==JSON.stringify(payload.value)||pending.value)return
  pending.value=true;notice.value=''
+ const token=epoch
  try{const r=await props.api('creative/apply',{...payload.value,request:request.value})
-  plan.value=undefined;source.value='';await refresh();emit('changed',r.person);emit('close')
- }catch(e){notice.value='导入未确认，请保留预览重试。'+String(e)}
- finally{pending.value=false}
+  if(!current(token))return
+  plan.value=undefined;source.value='';fileKey.value++
+  // Successful write is already confirmed; catalog reload is owned by the shell.
+  emit('changed',r.person);emit('close')
+ }catch(e){if(current(token))notice.value='导入未确认，请保留预览重试。'+String(e)}
+ finally{if(current(token))pending.value=false}
 }
 async function remove(k:'book'|'preset'){
- if(!confirm('从 '+props.personName+' 移除这份'+names[k]+'？已寄信件不变。'))return
- pending.value=true
- try{await props.api('creative/'+props.person+'/remove/'+k,{});await refresh()}catch(e){notice.value=String(e)}
- finally{pending.value=false}
+ if(pending.value||!props.person||!confirm('从 '+props.personName+' 移除这份'+names[k]+'？已寄信件不变。'))return
+ pending.value=true;notice.value=''
+ const token=epoch,id=props.person
+ try{await props.api('creative/'+id+'/remove/'+k,{});if(current(token))await refresh(token)}catch(e){if(current(token))notice.value=String(e)}
+ finally{if(current(token))pending.value=false}
 }
 </script>
 <template>
-<section class="creative"><h2>创作资源</h2>
-<p>仅处理本地选择的 JSON；不会读取其他信箱、导入历史或执行脚本。预览不写入。</p>
-<div v-if="saved.length"><p>当前笔友「{{personName}}」已启用：</p>
- <p v-for="row in saved" :key="row.kind">{{names[row.kind]}} · {{row.count}} 条 <button :disabled="pending" @click="remove(row.kind)">移除{{names[row.kind]}}</button></p></div>
-<label>资源类型<select v-model="kind"><option value="card">角色卡</option><option :disabled="!person" value="book">世界书</option><option :disabled="!person" value="preset">酒馆预设</option></select></label>
-<p v-if="kind==='card'">目标：在「{{worldName}}」新建独立笔友，不覆盖同名角色。</p>
-<p v-else>目标：「{{worldName}} / {{personName}}」。确认后替换此笔友的同类资源，后续生成（含尚未生成的信）会使用新设定；历史原文不变。</p>
-<label>选择 JSON 文件<input type="file" accept=".json,application/json" @change="file"></label>
-<label>或粘贴 JSON<textarea v-model="source" rows="6" maxlength="1048576"/></label>
-<label v-if="kind==='preset'">排序组（从 1 开始）<input type="number" v-model.number="group" min="1" max="200"></label>
-<label>附加片段字符预算（0–6000）<input type="number" v-model.number="budget" min="0" max="6000"></label>
-<button :disabled="pending||!source.trim()||!world" @click="preview">预览转换</button>
-<div v-if="plan" class="preview"><h3>转换预览</h3>
- <p v-if="plan.card">新笔友：{{plan.card.name}}（{{plan.card.persona.length}} 字符）</p><details v-if="plan.card"><summary>查看完整人物设定</summary><pre>{{plan.card.persona}}</pre></details>
- <p>每次生成最多使用 {{plan.budget}} 字符的导入片段；不截断原信。深度 0 在当前信之前。</p>
- <p v-if="plan.summary.book_total">世界书：{{plan.summary.book_accepted}} / {{plan.summary.book_total}} 条可导入；<span v-for="(count,reason) in plan.summary.skipped" :key="reason">{{reason}} {{count}} 条；</span></p>
- <p>规范化片段 {{plan.entries.length}} 条<span v-if="plan.summary.entries_over_budget">（其中 {{plan.summary.entries_over_budget}} 条原文超过全局预算，保存全文；展开宏后若仍超预算，整条不注入）</span></p>
- <ol><li v-for="(item,i) in plan.entries" :key="i"><details><summary>顺序 {{item.order}} · {{item.depth===null?'历史之前':'历史深度 '+item.depth}} · {{item.keys===null?'常驻':item.keys.length+' 个关键词'}} · {{item.text.length}} 字符</summary><p>{{item.keys?.join(' / ')||'常驻'}}</p><p v-if="item.secondary">次级条件 {{['AND ANY','NOT ALL','NOT ANY','AND ALL'][item.secondary_logic??0]}}：{{item.secondary.join(' / ')}}</p><pre>{{item.text}}</pre></details></li></ol>
- <details v-if="plan.notes.length" :open="plan.notes.length<=20"><summary>转换差异及未支持项（{{plan.notes.length}}）</summary><ul><li v-for="n in plan.notes" :key="n">{{n}}</li></ul></details>
- <button :disabled="pending||!plan.applicable" @click="apply">确认导入</button></div>
-<p v-if="notice" role="alert">{{notice}}</p><button :disabled="pending" @click="$emit('close')">关闭创作资源</button>
-</section></template>
-<style scoped>.creative{max-width:100%;padding:.2rem}.creative label{display:grid;gap:.35rem;margin:.7rem 0}.creative pre{white-space:pre-wrap;overflow-wrap:anywhere}.creative button{margin:.25rem;padding:.4rem .7rem;border:1px solid var(--line);border-radius:var(--radius-sm)}.creative details{margin:.6rem 0}.creative li{overflow-wrap:anywhere}</style>
+<section class="creative" aria-label="创作资源" :aria-busy="pending">
+ <section class="workspace-card resource-card" aria-label="已启用资源">
+  <div class="card-heading"><LibraryBig :size="20"/><h2>已启用资源</h2></div>
+  <p v-if="!person" class="muted">选择笔友后可查看其世界书与预设。</p>
+  <p v-else-if="loadFailed" class="muted">暂时无法读取已导入资源。</p>
+  <p v-else-if="!loaded" class="muted">正在读取已导入资源…</p>
+  <p v-else-if="!saved.length" class="muted">当前笔友尚未导入资源。</p>
+  <div v-for="row in saved" :key="row.kind" class="asset-row">
+   <BookOpen :size="19"/><div class="asset-text"><strong>{{names[row.kind]}}</strong><small>{{row.count}} 条</small></div>
+   <button class="outline" :disabled="pending" @click="remove(row.kind)">移除{{names[row.kind]}}</button>
+  </div>
+ </section>
+ <div v-if="world" class="import-layout">
+  <section class="workspace-card import-card" aria-label="导入资源">
+   <div class="card-heading"><FileJson :size="20"/><h2>导入资源</h2></div>
+   <p class="muted">只处理本地选择的 JSON，不会导入历史、读取其他信箱或执行脚本。</p>
+   <fieldset :disabled="pending">
+    <label>资源类型<select v-model="kind"><option value="card">角色卡</option><option :disabled="!person" value="book">世界书</option><option :disabled="!person" value="preset">酒馆预设</option></select></label>
+    <p class="target-note" v-if="kind==='card'">目标：在「{{worldName}}」新建独立笔友，不覆盖同名角色。</p>
+    <p class="target-note" v-else>目标：「{{worldName}} / {{personName}}」。确认后替换此笔友的同类资源，后续生成（含尚未生成的信）会使用新设定；历史原文不变。</p>
+    <label>选择 JSON 文件<input :key="fileKey" type="file" accept=".json,application/json" @change="file"></label>
+    <label>或粘贴 JSON<textarea v-model="source" rows="7" maxlength="1048576" spellcheck="false" placeholder="{ … }"/></label>
+    <p class="muted input-meta">{{source.length}} 字符 · 文件上限 1 MiB</p>
+    <label v-if="kind==='preset'">排序组（从 1 开始）<input type="number" v-model.number="group" min="1" max="200"></label>
+    <label>附加片段字符预算（0–6000）<input type="number" v-model.number="budget" min="0" max="6000"></label>
+    <div class="form-actions"><button class="primary" :disabled="pending||!source.trim()||!world" @click="preview"><FileSearch :size="17"/>预览转换</button></div>
+   </fieldset>
+  </section>
+  <section ref="previewSection" tabindex="-1" class="workspace-card preview" aria-label="转换预览">
+   <div class="card-heading"><FileSearch :size="20"/><h2>转换预览</h2></div>
+   <p class="muted">预览只读。确认前不会更改任何已保存资源。</p>
+   <div v-if="plan" class="preview-content">
+    <div class="preview-metrics">
+     <div><small>片段数量</small><strong>{{plan.entries.length}}</strong></div>
+     <div><small>生成字符预算</small><strong>{{plan.budget}}</strong></div>
+    </div>
+    <p v-if="plan.card">新笔友：{{plan.card.name}}（{{plan.card.persona.length}} 字符）</p>
+    <details v-if="plan.card"><summary>查看完整人物设定</summary><pre>{{plan.card.persona}}</pre></details>
+    <p>每次生成最多使用 {{plan.budget}} 字符的导入片段；不截断原信。深度 0 在当前信之前。</p>
+    <p v-if="plan.summary.book_total">世界书：{{plan.summary.book_accepted}} / {{plan.summary.book_total}} 条可导入；<span v-for="(count,reason) in plan.summary.skipped" :key="reason">{{reason}} {{count}} 条；</span></p>
+    <p>规范化片段 {{plan.entries.length}} 条<span v-if="plan.summary.entries_over_budget">（其中 {{plan.summary.entries_over_budget}} 条原文超过全局预算，保存全文；展开宏后若仍超预算，整条不注入）</span></p>
+    <ol v-if="plan.entries.length"><li v-for="(item,i) in plan.entries" :key="i"><details><summary>顺序 {{item.order}} · {{item.depth===null?'历史之前':'历史深度 '+item.depth}} · {{item.keys===null?'常驻':item.keys.length+' 个关键词'}} · {{item.text.length}} 字符</summary><p>{{item.keys?.join(' / ')||'常驻'}}</p><p v-if="item.secondary">次级条件 {{['AND ANY','NOT ALL','NOT ANY','AND ALL'][item.secondary_logic??0]}}：{{item.secondary.join(' / ')}}</p><pre>{{item.text}}</pre></details></li></ol>
+    <details v-if="plan.notes.length" :open="plan.notes.length<=20"><summary>转换差异及未支持项（{{plan.notes.length}}）</summary><ul><li v-for="n in plan.notes" :key="n">{{n}}</li></ul></details>
+    <div class="form-actions"><button class="primary" :disabled="pending||!plan.applicable" @click="apply"><CheckCircle2 :size="17"/>确认导入</button></div>
+   </div>
+   <div v-else class="preview-empty"><FileSearch :size="32" :stroke-width="1.5"/><p>{{pending?'正在处理资源…':'选择资源后点击「预览转换」。'}}</p></div>
+  </section>
+ </div>
+ <p v-else class="workspace-card muted">请先创建或选择一个世界。</p>
+ <p v-if="notice" class="banner danger" role="alert">{{notice}}</p>
+</section>
+</template>
+<style scoped>
+.creative{max-width:100%;min-width:0;display:grid;gap:16px;overflow-wrap:anywhere}
+.asset-row svg{flex:none;color:var(--muted)}
+.asset-text small{display:block;overflow-wrap:anywhere}
+.resource-card,.import-card,.preview{padding:20px;border:1px solid var(--line-soft);background:var(--surface);border-radius:var(--radius-sm);min-width:0}
+.card-heading{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.card-heading svg{flex:none;color:var(--muted)}
+.card-heading h2{font-size:1.08rem}
+.asset-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line-soft);margin-top:12px;padding-top:12px}
+.asset-text{flex:1;min-width:90px}
+.import-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:16px}
+.import-card fieldset{border:0;padding:0;margin:12px 0 0;min-width:0}
+.import-card label{display:grid;gap:6px;margin:14px 0 8px;font-weight:600;min-width:0}
+.import-card input,.import-card select,.import-card textarea{width:100%;min-width:0}
+.import-card textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.84rem;overflow-wrap:anywhere}
+.target-note{font-size:.87rem;color:var(--muted);background:var(--panel);padding:12px;border-radius:var(--radius-sm)}
+.input-meta{text-align:right;font-size:.8rem}
+.form-actions{border-top:1px solid var(--line-soft);padding-top:16px;margin-top:18px;display:flex;justify-content:flex-end}
+.preview-content{display:grid;gap:12px;margin-top:16px;min-width:0}
+.preview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.preview-metrics>div{display:grid;background:var(--panel);border-radius:var(--radius-sm);padding:10px}
+.preview-metrics strong{font-size:1.1rem}
+.preview-empty{display:grid;place-items:center;text-align:center;gap:12px;min-height:220px;color:var(--muted)}
+.preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto;padding:10px;background:var(--panel);border-radius:var(--radius-sm)}
+.preview details{border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:4px 10px;min-width:0}
+.preview summary{cursor:pointer;padding-block:8px}
+.preview ol,.preview ul{margin:0;padding-left:20px}
+.preview li{margin:6px 0;overflow-wrap:anywhere}
+@media(max-width:1100px){.import-layout{grid-template-columns:1fr}}
+@media(max-width:580px){.resource-card,.import-card,.preview{padding:14px}.preview-empty{min-height:140px}}
+</style>

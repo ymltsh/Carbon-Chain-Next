@@ -1,5 +1,10 @@
-"""Open a feature through the actual grouped Settings navigation."""
+"""Enter workspaces through their actual persistent application navigation."""
 async def open_setting(page,name):
-    await page.get_by_role("button",name="设置",exact=True).click()
-    hub=page.get_by_role("dialog",name="设置",exact=True)
-    await hub.get_by_role("button",name=name,exact=True).click()
+    link=page.get_by_role("navigation",name="应用导航").get_by_role("link",name=name,exact=True)
+    if not await link.is_visible():
+        await page.get_by_role("button",name="打开导航").click()
+    await link.click()
+    await page.locator("#workbench").wait_for(state="visible")
+
+async def return_mail(page):
+    await page.get_by_role("button",name="返回信箱",exact=True).click()

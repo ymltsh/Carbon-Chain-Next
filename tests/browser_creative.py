@@ -36,7 +36,7 @@ async def run():
                     await page.goto(origin)
 
                     await open_setting(page,"创作资源")
-                    modal=page.get_by_role("dialog")
+                    modal=page.get_by_role("region",name="创作资源",exact=True)
                     src={"spec":"chara_card_v2","data":{"name":"M3 fixture","description":"Lives by the quay",
                         "first_mes":"Not an existing letter","extensions":{"untrusted_script":"Never executed"}}}
                     await modal.get_by_label("选择 JSON 文件").set_input_files({"name":"fixture.json","mimeType":"application/json","buffer":json.dumps(src).encode()})

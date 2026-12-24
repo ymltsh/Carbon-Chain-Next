@@ -1,5 +1,5 @@
 """Real settings UI against a disposable loopback-only compatible endpoint."""
-from browser_navigation import open_setting
+from browser_navigation import open_setting, return_mail
 import json
 import re
 import threading
@@ -25,7 +25,7 @@ async def check_config(page, origin, client, headers):
     try:
         await page.goto(origin)
         await open_setting(page,"模型配置")
-        modal=page.get_by_role('dialog')
+        modal=page.get_by_role('region',name='模型配置')
         await modal.get_by_label('配置名称').fill('Local fixture')
         await modal.get_by_label('接口地址').fill(endpoint)
         await modal.get_by_label('模型名称').fill('synthetic')
@@ -36,6 +36,7 @@ async def check_config(page, origin, client, headers):
         settings=(await client.get('/api/settings',headers=headers)).json()
         profile=next(p for p in settings['providers'] if p['name']=='Local fixture')
         assert profile['has_key'] and 'test-only-not-real' not in str(settings)
+        await modal.get_by_role('button',name='分场景路由').click()
         await modal.get_by_label('使用配置').select_option(profile['ref'])
         await modal.get_by_role('button',name='保存投递目标').click()
         await expect(modal.get_by_role('status')).to_contain_text('已更新')
@@ -49,12 +50,13 @@ async def check_config(page, origin, client, headers):
         await modal.get_by_role('button',name='保存记忆模型').click()
         await expect(modal.get_by_text('当前生效 · 默认处理（无额外请求）')).to_be_visible()
         assert requests==[]
+        await modal.get_by_role('button',name='模型连接').click()
         page.once('dialog',lambda d:d.accept())
         await modal.get_by_role('button',name='测试已保存连接').click()
         await expect(modal.get_by_role('status')).to_contain_text('连接通过')
         assert len(requests)==1 and requests[0][0]=='/v1/chat/completions'
         assert requests[0][1]['messages']==[{'role':'user','content':'Connection test. Reply OK.'}]
-        await modal.get_by_role('button',name='关闭').click()
+        await return_mail(page)
         await page.get_by_role('button',name=re.compile('^(继续)?写信$')).click()
         await expect(page.get_by_role('button',name='寄出信件')).to_be_enabled()
         await page.get_by_role('textbox',name='正文').fill('Synthetic first letter.')
@@ -66,19 +68,20 @@ async def check_config(page, origin, client, headers):
         assert len(requests)==2 and requests[1][1]['messages'][-1]=={'role':'user','content':'Synthetic first letter.'}
         assert (await client.get('/api/letters/2/page',headers=headers)).json()["rows"]==[]
         await open_setting(page,"模型配置")
-        await modal.get_by_label('选择配置').select_option(profile['ref'])
+        await modal.locator('.source-row').filter(has_text='Local fixture').click()
         await modal.get_by_label('接口地址').fill(endpoint+'/other')
         await expect(modal.get_by_text(re.compile('旧密钥不会转移'))).to_be_visible()
         await modal.get_by_role('button',name='保存连接',exact=True).click()
         await expect(modal.get_by_role('status')).to_contain_text('已保存')
         assert not next(p for p in (await client.get('/api/settings',headers=headers)).json()['providers'] if p['ref']==profile['ref'])['has_key']
-        await modal.get_by_role('button',name='关闭').click()
+        await return_mail(page)
         await page.get_by_role('button',name=re.compile('^(继续)?写信$')).click()
         await expect(page.get_by_role('button',name='寄出信件')).to_be_disabled()
         assert requests[0][1]['model']=='synthetic' and len(requests)==2
         print('PASS real app round trip through local synthetic endpoint; settings UI: provider, default, explicit synthetic probe, endpoint change drops key')
         await page.get_by_role('button', name='稍后再写').click()
         await page.get_by_role('button', name='编辑世界').click()
+        modal=page.get_by_role('dialog')
         await modal.get_by_label('名称',exact=True).fill('Edited world')
         await modal.get_by_label('我在此世界的公开身份（可选）').fill('Synthetic visitor')
         await modal.get_by_role('button',name='保存',exact=True).click()
@@ -97,11 +100,13 @@ async def check_config(page, origin, client, headers):
         print('PASS edit world, public identity and pen pal; original survives edit and reload')
         await modal.get_by_role('button',name='取消').click()
         await open_setting(page,"服务设置")
+        modal=page.get_by_role("region",name="服务设置与备份")
         await expect(modal.get_by_label('使用 HTTPS（推荐）')).to_be_checked()
         await modal.get_by_label('使用 HTTPS（推荐）').uncheck()
         await modal.get_by_label('单程秒数').fill('7')
         await modal.get_by_role('button',name='保存启动设置').click()
         await expect(modal.get_by_role('status')).to_contain_text('下次手动重启')
+        await modal.get_by_role('button',name='本地备份').click()
         page.once('dialog',lambda d:d.accept())
         await modal.get_by_role('button',name='创建本地快照').click()
         await expect(modal.get_by_role('status')).to_contain_text('NEXT_DATA/backups/')

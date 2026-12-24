@@ -82,10 +82,10 @@ async def main():
                     await expect(page.locator('dialog').get_by_text(re.compile('此地址已切换信箱'))).to_be_visible()
                     await expect(body).to_have_value('Synthetic A')
                     await expect(send).to_be_disabled()
-                    await page.reload();await open_letter();await expect(body).to_have_value('')
+                    await page.reload();await expect(page.get_by_text('此链接属于另一个信箱',exact=False)).to_be_visible();await page.get_by_label('选择世界').select_option('1');await open_letter();await expect(body).to_have_value('')
                     await body.fill('Synthetic B')
                     assert await start('A', True)==a
-                    await page.reload();await open_letter();await expect(body).to_have_value('Synthetic A')
+                    await page.reload();await expect(page.get_by_text('此链接属于另一个信箱',exact=False)).to_be_visible();await page.get_by_label('选择世界').select_option('1');await open_letter();await expect(body).to_have_value('Synthetic A')
                     assert await page.evaluate('k=>localStorage.getItem(k)',key)==saved
                     print('PASS A/B/A same origin, UUID survives, old tab can copy; no-model write only')
                     # Hold a confirmed POST response while typing in a new revision.

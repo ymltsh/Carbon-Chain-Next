@@ -1,5 +1,5 @@
 """Offline M4 acceptance against the actual app, production frontend and loopback endpoint."""
-from browser_navigation import open_setting
+from browser_navigation import open_setting, return_mail
 import asyncio
 import json
 import os
@@ -65,12 +65,12 @@ async def main():
                     await page.locator("nav button").filter(has_text=original).click()
                     await expect(page.get_by_role("button",name="复盘这封信")).to_have_count(0)
                     await open_setting(page,"学习设置")
-                    modal=page.get_by_role("dialog",name="学习设置")
+                    modal=page.get_by_role("region",name="学习设置")
                     await modal.get_by_label("启用学习复盘").check()
                     await modal.get_by_label("指导连接").select_option(profile)
                     await modal.get_by_role("button",name="保存学习设置").click()
                     await expect(modal.get_by_role("status")).to_contain_text("已开启")
-                    await modal.get_by_role("button",name="关闭").click()
+                    await return_mail(page)
                     review=page.get_by_role("button",name="复盘这封信")
                     await review.click()
                     dialog=page.get_by_role("dialog",name="历史信件复盘")
@@ -94,7 +94,7 @@ async def main():
                     await modal.get_by_label("启用学习复盘").uncheck()
                     await modal.get_by_role("button",name="保存学习设置").click()
                     await expect(modal.get_by_role("status")).to_contain_text("已关闭")
-                    await modal.get_by_role("button",name="关闭").click()
+                    await return_mail(page)
                     await expect(review).to_have_count(0)
                     assert [r["preview"] for r in (await c.get(f"/api/letters/{pal}/page")).json()["rows"]]==[original,other]
                     assert len(calls)==1

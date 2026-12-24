@@ -1,5 +1,5 @@
 """Actual M2 API and browser against a synthetic, loopback-only model server."""
-from browser_navigation import open_setting
+from browser_navigation import open_setting,return_mail
 import asyncio
 import json
 import os
@@ -76,7 +76,7 @@ async def main():
                     await panel.get_by_role("button",name="保存活动设置").click()
                     await expect(panel.get_by_role("status")).to_have_text("已保存。")
                     assert (await get_state())["mode"]=="on" and calls==[]
-                    await panel.get_by_role("button",name="关闭").click()
+                    await return_mail(page)
                     await page.get_by_role("button",name=re.compile("^(继续)?写信$")).click()
                     await page.get_by_role("textbox",name="正文").fill(original)
                     await page.get_by_role("button",name="寄出信件").click()
@@ -92,21 +92,28 @@ async def main():
                     await open_setting(page,"自主笔友")
                     await expect(panel.get_by_text(memory)).not_to_be_visible()
                     await panel.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
-                    for record in (memory,diary,status,plan):await expect(panel.get_by_text(record,exact=True)).to_be_visible()
+                    await expect(panel.get_by_text(plan,exact=True)).to_be_visible()
+                    await panel.get_by_role("button",name="记忆",exact=True).click()
+                    await expect(panel.get_by_text(memory,exact=True)).to_be_visible()
+                    await panel.get_by_role("button",name="日记与状态",exact=True).click()
+                    for record in (diary,status):await expect(panel.get_by_text(record,exact=True)).to_be_visible()
+                    await panel.get_by_role("button",name="执行记录",exact=True).click()
                     await expect(panel.get_by_text("已忽略格式不符的可选记录：summary")).to_be_visible()
                     await expect(panel.get_by_text("discarded-optional-response",exact=False)).not_to_be_visible()
                     current=await get_state();assert current["spent"]==1 and len(current["plans"])==1
                     assert current["events"][0]["discarded_optional"]==["summary"]
                     assert "discarded-optional-response" not in str(current)
                     assert all(n["letter"] and n["event"] for n in current["notes"])
+                    await panel.get_by_role("button",name="计划",exact=True).click()
                     page.once("dialog",lambda d:d.accept())
                     await panel.get_by_role("button",name=f"取消计划 #{current['plans'][0]['id']}").click()
                     await expect(panel.get_by_text("当前没有计划。")).to_be_visible()
                     assert not (await get_state())["plans"]
+                    await panel.get_by_role("button",name="活动设置",exact=True).click()
                     await panel.get_by_label("活动模式").select_option("paused")
                     await panel.get_by_role("button",name="保存活动设置").click()
                     await expect(panel.get_by_text("当前：暂停",exact=False)).to_be_visible()
-                    await panel.get_by_role("button",name="关闭").click()
+                    await return_mail(page)
                     await page.get_by_role("button",name=re.compile("^(继续)?写信$")).click()
                     await page.get_by_role("textbox",name="正文").fill("Another synthetic original held during pause.")
                     await page.get_by_role("button",name="寄出信件").click()

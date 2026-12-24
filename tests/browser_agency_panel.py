@@ -65,7 +65,9 @@ async def check_panel(page, person=1):
     await expect(panel.get_by_text("当前：关闭自主活动",exact=False)).to_be_visible()
     await expect(panel.get_by_text("Synthetic hearsay")).not_to_be_visible()
     await panel.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
+    await panel.get_by_role("button",name="记忆",exact=True).click()
     await expect(panel.get_by_text("Synthetic hearsay")).to_be_visible()
+    await panel.get_by_role("button",name="活动设置",exact=True).click()
     assert writes==[] and model_calls==[]
     mode=panel.get_by_label("活动模式")
     await mode.select_option("on")
@@ -103,6 +105,7 @@ async def check_panel(page, person=1):
     assert writes[-1][1]["mode"]=="off"
     if not await panel.get_by_text("Synthetic future note").is_visible():
         await panel.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
+    await panel.get_by_role("button",name="计划",exact=True).click()
     page.once("dialog",lambda d:d.accept());await panel.get_by_role("button",name="取消计划 #3").click()
     await expect(panel.get_by_text("当前没有计划。")).to_be_visible()
     assert writes[-1][1]=={} and model_calls==[] and reads
