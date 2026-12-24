@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, onUnmounted, ref, watch} from 'vue'
+import {VCard,VBtn,VChip,VAlert} from 'vuetify/components'
 import {Activity, CalendarClock, Database, FileText, RefreshCw, ShieldCheck, SlidersHorizontal} from 'lucide-vue-next'
 
 type Mode='off'|'on'|'paused'
@@ -90,22 +91,22 @@ onUnmounted(()=>{++epoch})
 <section class="agency-panel" aria-label="自主笔友设置">
  <header class="role-header">
   <div><h2>{{name}} 的活动</h2><p class="muted">配置调用预算，查看角色记录。</p></div>
-  <button class="outline" v-if="!busy" type="button" @click="refresh"><RefreshCw :size="16"/>刷新状态</button>
+  <VBtn variant="outlined" v-if="!busy" type="button" @click="refresh"><RefreshCw :size="16"/>刷新状态</VBtn>
  </header>
  <template v-if="state">
-  <div class="agency-summary">
+  <VCard class="agency-summary" tag="section" border flat aria-label="自主活动摘要">
    <div><span class="muted">当前模式</span><strong>当前：{{modeText[state.mode]}}</strong></div>
    <div><span class="muted">今日自主调用（UTC）</span><strong>{{state.spent}} / {{state.daily_limit}}</strong></div>
    <div><span class="muted">下次心跳</span><strong>{{date(state.next_heartbeat)}}</strong></div>
-  </div>
-  <p v-if="state.mode==='on'&&!state.eligible" class="banner danger" role="alert">目前没有可用模型连接。</p>
-  <p v-if="state.needs_rebind" class="banner danger" role="alert">原授权的模型连接已经变化，新的自主请求未获授权。请核对下方目标，重新确认后才能启用。</p>
+  </VCard>
+  <VAlert v-if="state.mode==='on'&&!state.eligible" type="warning" variant="tonal" role="alert">目前没有可用模型连接。</VAlert>
+  <VAlert v-if="state.needs_rebind" type="warning" variant="tonal" role="alert">原授权的模型连接已经变化，新的自主请求未获授权。请核对下方目标，重新确认后才能启用。</VAlert>
   <nav class="role-tabs" aria-label="自主笔友工作区">
-   <button type="button" :aria-pressed="area==='settings'" @click="area='settings'"><SlidersHorizontal :size="18"/>活动设置</button>
-   <button type="button" :aria-pressed="area==='debug'" @click="area='debug'"><Activity :size="18"/>角色调试</button>
+   <VBtn type="button" :variant="area==='settings'?'tonal':'text'" :color="area==='settings'?'primary':undefined" :aria-pressed="area==='settings'" @click="area='settings'"><SlidersHorizontal :size="18"/>活动设置</VBtn>
+   <VBtn type="button" :variant="area==='debug'?'tonal':'text'" :color="area==='debug'?'primary':undefined" :aria-pressed="area==='debug'" @click="area='debug'"><Activity :size="18"/>角色调试</VBtn>
   </nav>
   <div v-if="area==='settings'" class="agency-settings">
-   <form class="workspace-card settings-card" @submit.prevent="save">
+   <VCard tag="form" class="workspace-card settings-card" border flat @submit.prevent="save">
     <h2>活动设置</h2><p class="muted">自主来信由角色的时间、来信和计划触发。角色可以选择等待或不回复。</p>
     <fieldset :disabled="busy">
      <label>活动模式<select v-model="mode"><option value="off">关闭自主活动</option><option value="paused">暂停</option><option value="on">启用自主活动</option></select></label>
@@ -115,34 +116,34 @@ onUnmounted(()=>{++epoch})
       <label>心跳间隔（小时）<input v-model.number="hours" type="number" min="1" max="168" step="1" required/></label>
      </div>
      <small>达到上限后不会继续自主调用，含自主模式下处理来信的判断；关闭自主活动后，普通回信不受此上限约束。</small>
-     <div class="save-row"><button class="primary" type="submit" :disabled="!canSave">保存活动设置</button></div>
+     <div class="save-row"><VBtn color="primary" variant="flat" type="submit" :disabled="!canSave">保存活动设置</VBtn></div>
     </fieldset>
-   </form>
-   <section class="workspace-card settings-card target-card">
+   </VCard>
+   <VCard tag="section" class="workspace-card settings-card target-card" border flat>
     <div class="card-heading"><ShieldCheck :size="18"/><h2>投递与授权</h2></div>
     <template v-if="state.target?.configured"><small>当前可用目标</small><strong>{{state.target.name}} · {{state.target.model}}</strong><p class="muted">{{state.target.base_url}}</p></template>
     <p v-else class="muted">尚无可用目标，请先在模型配置里为此笔友选择连接。</p>
     <p class="hint">启用自主活动时需确认当前模型连接。模型可能接收已授权的近期历史及角色状态；连接变更后将重新确认。</p>
-   </section>
+   </VCard>
   </div>
-  <section v-else class="workspace-card diagnostics" aria-label="角色调试">
+  <VCard v-else tag="section" class="workspace-card diagnostics" border flat aria-label="角色调试">
    <header><h2>角色调试</h2><p class="muted">查看内部状态不会自动调用模型。听说和推测属于角色视角，不等于事实。</p></header>
    <nav class="diagnostic-nav" aria-label="调试分类">
-    <button v-for="item in diagnosticItems" :key="item.id" type="button" :aria-pressed="diagnostic===item.id" @click="diagnostic=item.id"><component :is="item.icon" :size="18"/>{{item.name}}</button>
+    <VBtn v-for="item in diagnosticItems" :key="item.id" type="button" :variant="diagnostic===item.id?'tonal':'text'" :color="diagnostic===item.id?'primary':undefined" :aria-pressed="diagnostic===item.id" @click="diagnostic=item.id"><component :is="item.icon" :size="18"/>{{item.name}}</VBtn>
    </nav>
    <section v-if="diagnostic==='plans'" aria-label="未来计划" class="diagnostic-content">
     <h3>未来计划</h3>
     <p v-if="!state.plans.length" class="empty-record">当前没有计划。</p>
     <div v-for="p in state.plans" :key="p.id" class="entry">
      <small>计划 #{{p.id}} · {{date(p.due)}}</small><p>{{p.note}}</p>
-     <button class="outline" type="button" :disabled="busy" @click="cancel(p)">取消计划 #{{p.id}}</button>
+     <VBtn variant="outlined" type="button" :disabled="busy" @click="cancel(p)">取消计划 #{{p.id}}</VBtn>
     </div>
    </section>
    <section v-else-if="diagnostic==='memory'||diagnostic==='diary'" :aria-label="diagnostic==='memory'?'记忆':'日记与状态'" class="diagnostic-content">
     <h3>{{diagnostic==='memory'?'记忆':'日记与状态'}}</h3>
     <p v-if="!(diagnostic==='memory'?memories:diary).length" class="empty-record">尚无记录。</p>
     <div v-for="n in diagnostic==='memory'?memories:diary" :key="n.id" class="entry">
-     <div class="entry-head"><strong class="note-kind">{{noteText[n.kind]||n.kind}}</strong><small>#{{n.id}} · {{date(n.created)}}</small></div>
+     <div class="entry-head"><VChip color="primary" variant="tonal" size="small" class="note-kind">{{noteText[n.kind]||n.kind}}</VChip><small>#{{n.id}} · {{date(n.created)}}</small></div>
      <p>{{n.text}}</p>
      <small>事件 {{n.event??'—'}} · 信件 {{n.letter??'—'}} · 来源 {{sources(n.sources)}}</small>
     </div>
@@ -159,30 +160,30 @@ onUnmounted(()=>{++epoch})
      </div>
     </section>
    </section>
-  </section>
+  </VCard>
  </template>
  <p :role="failed?'alert':'status'" aria-live="polite" :class="{ 'banner danger':failed, 'status-message':!failed&&(busy||notice) }">{{busy?'读取或保存中……':notice}}</p>
 </section>
 </template>
 <style scoped>
-.agency-panel{max-width:100%;min-width:0;overflow-wrap:anywhere;display:grid;gap:20px}
+.agency-panel{max-width:100%;min-width:0;overflow-wrap:anywhere;display:grid;gap:16px}
 .role-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .role-header p{margin-top:4px}
-.agency-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line-soft);border-radius:var(--radius-sm);background:var(--surface)}
-.agency-summary>div{display:flex;flex-direction:column;padding:16px;gap:4px;min-width:0}
-.agency-summary>div+div{border-left:1px solid var(--line-soft)}
+.agency-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--radius-card,12px);background:var(--surface)}
+.agency-summary>div:not(.v-card__underlay){display:flex;flex-direction:column;padding:16px;gap:4px;min-width:0}
+.agency-summary>div:not(.v-card__underlay)+div:not(.v-card__underlay){border-left:1px solid var(--line-soft)}
 .agency-summary strong{font-size:14px}
 .role-tabs,.diagnostic-nav{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .role-tabs{border-bottom:1px solid var(--line-soft);padding-bottom:8px}
-.role-tabs button,.diagnostic-nav button{background:transparent;border-color:transparent;justify-content:flex-start;text-align:left}
-.role-tabs button[aria-pressed=true],.diagnostic-nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-ink)}
-.agency-settings{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
-.settings-card,.diagnostics{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:20px;min-width:0}
+.role-tabs button,.diagnostic-nav button{border-color:transparent;justify-content:flex-start;text-align:left}
+.role-tabs button[aria-pressed=true],.diagnostic-nav button[aria-pressed=true]{color:var(--selected-ink)}
+.agency-settings{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+.settings-card,.diagnostics{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card,12px);padding:24px;min-width:0;margin-bottom:0}
 .settings-card h2,.diagnostics h2{font-size:16px;margin-bottom:4px}
-.settings-card fieldset{padding:0;margin:20px 0 0;border:0;min-width:0}
-.settings-card label{display:grid;gap:8px;margin:12px 0;font-weight:500;min-width:0}
+.settings-card fieldset{padding:0;margin:16px 0 0;border:0;min-width:0;max-width:640px}
+.settings-card label{display:grid;gap:8px;margin:16px 0;font-weight:500;min-width:0}
 .settings-card select,.settings-card input{width:100%;display:block}
-.number-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.number-fields{display:grid;grid-template-columns:1fr;gap:0;margin-top:8px}
 .save-row{display:flex;justify-content:flex-end;border-top:1px solid var(--line-soft);padding-top:16px;margin-top:20px}
 .card-heading,.entry-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .target-card>*+*{margin-top:12px}
@@ -195,8 +196,9 @@ onUnmounted(()=>{++epoch})
 .entry{border-bottom:1px solid var(--line-soft);padding:16px 0;min-width:0}
 .entry:last-child{border-bottom:0}
 .entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
-.note-kind{font-size:12px;color:var(--selected-ink);background:var(--selected);border-radius:5px;padding:4px 8px}
-.status-message{color:var(--muted);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:12px;background:var(--surface)}
+.note-kind{font-size:12px}
+.status-message{color:var(--muted);border:1px solid var(--line);border-radius:var(--radius-control,8px);padding:12px;background:var(--surface)}
+.agency-panel :deep(.v-btn){max-width:100%;text-transform:none;letter-spacing:normal}.agency-panel :deep(.v-btn__content){gap:8px;white-space:normal;overflow-wrap:anywhere;min-width:0}
 @media(max-width:1000px){.agency-settings{grid-template-columns:1fr}}
-@media(max-width:580px){.agency-summary{grid-template-columns:1fr 1fr}.agency-summary>div{padding:12px}.agency-summary>div:first-child{grid-column:1/-1}.agency-summary>div+div{border-left:0;border-top:1px solid var(--line-soft)}.agency-summary>div:last-child{border-left:1px solid var(--line-soft)}.number-fields{grid-template-columns:1fr;gap:0}.settings-card,.diagnostics{padding:16px}.role-tabs button{width:100%}}
+@media(max-width:580px){.agency-summary{grid-template-columns:1fr 1fr}.agency-summary>div:not(.v-card__underlay){padding:12px}.agency-summary>div:first-of-type{grid-column:1/-1}.agency-summary>div:not(.v-card__underlay)+div:not(.v-card__underlay){border-left:0;border-top:1px solid var(--line-soft)}.agency-summary>div:last-of-type{border-left:1px solid var(--line-soft)}.number-fields{grid-template-columns:1fr;gap:0}.settings-card,.diagnostics{padding:16px}.role-tabs button{width:100%}}
 </style>
