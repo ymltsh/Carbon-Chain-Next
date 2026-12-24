@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
-import {VAlert,VBtn,VCard,VChip} from 'vuetify/components'
+import {VAlert,VBtn} from 'vuetify/components'
+import DialogTitle from './ui/DialogTitle.vue'
+import SectionPanel from './ui/SectionPanel.vue'
+import ActionBar from './ui/ActionBar.vue'
+import StatusBadge from './ui/StatusBadge.vue'
 type Api=(path:string,data?:object)=>Promise<any>
 interface State{enabled:boolean;version:string;ref:string|null;revision:string|null}
 interface Target{ref:string;revision:string;name:string;model:string;base_url:string;configured:boolean}
@@ -47,33 +51,29 @@ async function analyze(){
 defineExpose({dismiss:()=>dialog.value?.close(),review:(person:number,letter:number,body:string)=>open({person,letter,body})})
 </script>
 
+
 <template>
 <dialog ref="dialog" aria-labelledby="study-title" @close="seq++;report=null;selection=undefined">
  <section class="study">
-  <header class="review-heading"><h2 id="study-title">历史信件复盘</h2><VBtn variant="text" type="button" @click="dialog?.close()">关闭</VBtn></header>
+  <DialogTitle id="study-title" title="历史信件复盘"><VBtn variant="text" type="button" @click="dialog?.close()">关闭</VBtn></DialogTitle>
   <template v-if="selection">
-   <div class="review-section"><h3>已选原信</h3><VCard variant="outlined" class="review-original"><p class="original">{{selection.body}}</p></VCard></div>
-   <div v-if="report" class="review-section"><div class="report-heading"><h3>语言指导</h3><VChip variant="tonal">{{report.model}}</VChip><small>{{new Date(report.created*1000).toLocaleString()}}</small></div><p class="notes">{{report.notes}}</p></div>
+   <SectionPanel title="已选原信" compact><p class="original review-text">{{selection.body}}</p></SectionPanel>
+   <SectionPanel v-if="report" title="语言指导" compact>
+    <template #heading><div class="report-meta"><StatusBadge>{{report.model}}</StatusBadge><small>{{new Date(report.created*1000).toLocaleString()}}</small></div></template>
+    <p class="notes review-text">{{report.notes}}</p>
+   </SectionPanel>
    <p v-if="bound && cfg?.enabled" class="hint">指导连接：{{bound.name}} · {{bound.model}}（{{bound.base_url}}）</p>
    <VAlert v-else-if="!busy" color="warning" variant="tonal" :icon="false">未绑定有效指导连接。请关闭后打开“学习设置”重新选择。</VAlert>
-   <div v-if="!already" class="review-actions"><VBtn color="primary" variant="flat" type="button" :disabled="busy||!bound||!cfg?.enabled" @click="analyze">分析这封原信</VBtn></div>
+   <ActionBar v-if="!already"><VBtn color="primary" variant="tonal" type="button" :disabled="busy||!bound||!cfg?.enabled" @click="analyze">分析这封原信</VBtn></ActionBar>
   </template>
   <p role="status" aria-live="polite" class="hint">{{busy?'处理中……':msg}}</p>
  </section>
 </dialog>
 </template>
 <style scoped>
-.study{max-width:100%;min-width:0;display:grid;gap:16px}
-.review-heading,.report-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.review-heading{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:8px}
-.review-heading h2{font-size:20px;font-weight:650}
-.review-section{display:grid;gap:8px;min-width:0}
-.review-section h3{font-size:16px;font-weight:650}
-.review-original{background:var(--panel);border-color:var(--line);padding:16px;border-radius:var(--radius-control,8px)}
-.original,.notes{white-space:pre-wrap;overflow-wrap:anywhere}
-.original{max-height:12rem;overflow:auto;margin:0}
-.notes{margin:0;padding-bottom:8px}
-.report-heading small{color:var(--muted)}
-.review-actions{display:flex;justify-content:flex-end}
-.study>p{margin:0}
+.study{min-width:0;max-width:100%}
+.review-text{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 16px 16px;margin:0}
+.original{max-height:12rem;overflow:auto}
+.report-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.study>p{margin:8px 0}
 </style>

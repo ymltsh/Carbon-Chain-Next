@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import {computed,onMounted,onUnmounted,ref} from 'vue'
-import {VAlert,VBtn,VCard} from 'vuetify/components'
-import {BookOpen} from 'lucide-vue-next'
+import {VAlert,VBtn} from 'vuetify/components'
+import PageTitle from './ui/PageTitle.vue'
+import SectionPanel from './ui/SectionPanel.vue'
+import ConfigRow from './ui/ConfigRow.vue'
+import ActionBar from './ui/ActionBar.vue'
 interface State{enabled:boolean;version:string;ref:string|null;revision:string|null}
 interface Target{ref:string;revision:string;name:string;model:string;base_url:string;configured:boolean}
 const props=defineProps<{api:(path:string,data?:object)=>Promise<any>}>()
@@ -32,33 +35,28 @@ async function save(){
 onMounted(load);onUnmounted(()=>{epoch++})
 </script>
 
+
 <template>
-<section aria-label="学习设置">
- <header class="workspace-title"><h1>学习设置</h1><p>按需分析已寄原信，与角色回信完全独立。不自动调用指导模型。</p></header>
- <VCard variant="outlined" class="study-card">
-  <div class="card-heading"><BookOpen :size="20"/><div><h2>历史信件复盘</h2><p class="hint">关闭不会删除历史报告，也不会影响通信。</p></div></div>
-  <fieldset :disabled="busy||!cfg" class="study-form">
-   <label class="enable-label"><input type="checkbox" v-model="enabled"/> 启用学习复盘</label>
-   <template v-if="enabled"><label>指导连接<select v-model="choice"><option value="">请选择</option><option v-for="p in available" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}} · {{p.base_url}}</option></select></label><p class="hint">使用独立模型，不会自动使用笔友的回信连接。</p></template>
-   <p v-if="enabled&&!available.length" class="hint">请先在“模型配置”添加有效连接。</p>
-   <div class="study-actions"><VBtn color="primary" variant="flat" type="button" :disabled="busy||!cfg||enabled&&!target" @click="save">保存学习设置</VBtn></div>
+<section class="study-settings" aria-label="学习设置">
+ <PageTitle title="学习设置" description="按需分析已寄原信，与角色回信完全独立。不自动调用指导模型。"/>
+ <SectionPanel compact title="历史信件复盘" description="关闭不会删除历史报告，也不会影响通信。">
+  <fieldset :disabled="busy||!cfg">
+   <ConfigRow label="启用学习复盘" control-id="study-enabled"><input id="study-enabled" type="checkbox" v-model="enabled"/></ConfigRow>
+   <ConfigRow v-if="enabled" label="指导连接" control-id="study-provider" hint="使用独立模型，不会自动使用笔友的回信连接。" wide>
+    <select id="study-provider" v-model="choice"><option value="">请选择</option><option v-for="p in available" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}} · {{p.base_url}}</option></select>
+   </ConfigRow>
+   <p v-if="enabled&&!available.length" class="study-note hint">请先在“模型配置”添加有效连接。</p>
   </fieldset>
-  <VAlert v-if="busy||msg" :color="failed?'error':'info'" variant="tonal" :icon="false" :role="failed?'alert':'status'" aria-live="polite" class="study-notice">{{busy?'读取或保存中……':msg}}</VAlert>
-  <VBtn v-if="failed" variant="outlined" type="button" :disabled="busy" @click="load" class="mt-4">刷新设置</VBtn>
- </VCard>
+  <ActionBar>
+   <VBtn v-if="failed" variant="outlined" type="button" :disabled="busy" @click="load">刷新设置</VBtn>
+   <VBtn color="primary" variant="tonal" type="button" :disabled="busy||!cfg||enabled&&!target" @click="save">保存学习设置</VBtn>
+  </ActionBar>
+ </SectionPanel>
+ <VAlert v-if="busy||msg" :color="failed?'error':'info'" variant="tonal" :icon="false" :role="failed?'alert':'status'" aria-live="polite">{{busy?'读取或保存中……':msg}}</VAlert>
 </section>
 </template>
 <style scoped>
-.study-card{padding:24px;min-width:0;background:var(--surface);border-color:var(--line);border-radius:var(--radius-card,12px);box-shadow:none}
-.card-heading{display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:16px;max-width:640px}
-.card-heading>svg{color:var(--primary);flex:none;margin-top:3px}
-.card-heading h2{font-size:18px;font-weight:650}
-.card-heading p{margin:4px 0 0}
-.study-form{max-width:640px;padding:16px 0 0;display:grid;gap:16px;border:0;margin:0;min-width:0}
-.study-form label{min-width:0}
-.study-form select{margin-top:8px}
-.enable-label{min-height:44px}
-.study-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.study-notice{margin-top:16px;overflow-wrap:anywhere}
-@media(max-width:600px){.study-card{padding:16px}}
+.study-settings{max-width:1000px;min-width:0}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.study-note{padding:12px 16px}
 </style>
