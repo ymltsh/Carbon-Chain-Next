@@ -4,7 +4,7 @@
 
 ## 当前运行结构
 
-单进程 Python 3.12、FastAPI、Pydantic、SQLAlchemy Core 和 SQLite。Vue 3、TypeScript、Vuetify 与 Vite 生成静态资源，FastAPI 同端口托管。[Vue 工作台](web/src/App.vue) 维护当前世界、笔友和选中的信件。浏览器本地存储仅保存草稿及其请求标识。前端通过同源 HTTP 访问 [FastAPI 服务](app/main.py)。
+单进程 Python 3.12、FastAPI、Pydantic、SQLAlchemy Core 和 SQLite。Vue 3、TypeScript、原生 HTML 控件、Lucide 图标与 Vite 生成静态资源，FastAPI 同端口托管。[Vue 工作台](web/src/App.vue) 负责交互与布局，[信箱状态](web/src/useMailbox.ts) 维护当前世界、笔友、分页、选中信件、请求序号、草稿及确认流程；[主题及已读状态](web/src/appearance.ts) 与信箱逻辑独立。浏览器本地存储保存草稿及其请求标识、主题偏好和按信箱/笔友划分的已读编号；会话存储保存阅读选择与页码，不保存原信正文或模型凭据。明暗主题、响应式布局与测试见 [UI 设计](docs/UI_DESIGN.md)。前端通过同源 HTTP 访问 [FastAPI 服务](app/main.py)。
 
 ```mermaid
 flowchart TD
