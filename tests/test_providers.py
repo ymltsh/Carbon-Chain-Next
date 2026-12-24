@@ -134,6 +134,8 @@ class ProviderRoutes(unittest.TestCase):
             self.assertEqual(model.await_count,2)
             self.assertIn("isolated-alpha-original",str(model.await_args.args[0]))
             self.assertIn("fixture-worldbook-match",str(model.await_args.args[0]))
+            self.assertIn("beta-original",str(model.await_args.args[0]))
+            self.assertIn("beta reply",str(model.await_args.args[0]))
             with self.app.state.engine.connect() as db:
                 self.assertEqual(db.scalars(select(letters.c.reply_to).where(letters.c.status=="incoming").order_by(letters.c.id)).all(),[second,first])
 
