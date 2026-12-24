@@ -3,6 +3,8 @@ import {ref,computed,nextTick,watch,onMounted,onUnmounted} from 'vue'
 import MailSurface from './MailSurface.vue'
 import ConsoleSurface from './ConsoleSurface.vue'
 import LetterStudy from './LetterStudy.vue'
+import DialogTitle from './ui/DialogTitle.vue'
+import ActionBar from './ui/ActionBar.vue'
 import {decodeRoute,encodeRoute,routeSection,type Page,type Location} from './workspaceRoute'
 import {changeDraft} from './drafts'
 import {useMailbox,type Summary} from './useMailbox'
@@ -141,14 +143,14 @@ function review(id:number,letter:number,body:string){if(page.value==='mail')stud
  <!-- The communication editor and review are not mounted in the console. -->
  <template v-if="page==='mail'">
   <dialog class="editor-dialog" ref="editor" aria-labelledby="editor-title"><form @submit.prevent="submit">
-   <div class="dialog-head"><div><span class="eyebrow">书信 · 草稿</span><h2 id="editor-title">致 {{pal?.name}}</h2></div></div>
+   <DialogTitle :title="'致 '+(pal?.name||'笔友')" id="editor-title" description="书信 · 草稿"/>
    <textarea v-if="draft" class="compose-body" aria-label="正文" placeholder="见字如面……" required maxlength="12000" rows="11" :value="draft.body" @input="changeDraft(draft,($event.target as HTMLTextAreaElement).value)"/>
    <p v-if="locked" role="alert">{{mailboxWarning}}</p>
    <p v-else-if="error" role="alert">{{error}}</p>
    <p v-if="draft?.notice" role="alert">{{draft.notice}}</p>
    <p v-else-if="draft?.stored" class="hint" role="status">此草稿已保存在当前浏览器。</p>
    <p class="hint" v-if="!canSend">暂时无法寄出。你可以稍后继续写。</p>
-   <div class="dialog-actions"><small v-if="draft">{{draft.body.length}} / 12000</small><v-btn variant="outlined" class="outline" type="button" @click="editor?.close()">稍后再写</v-btn><v-btn type="submit" color="primary" :disabled="busy||locked||!canSend">寄出信件</v-btn></div>
+   <ActionBar class="dialog-actions"><small v-if="draft">{{draft.body.length}} / 12000</small><v-btn variant="outlined" class="outline" type="button" @click="editor?.close()">稍后再写</v-btn><v-btn type="submit" color="primary" :disabled="busy||locked||!canSend">寄出信件</v-btn></ActionBar>
   </form></dialog>
   <LetterStudy v-if="ready" ref="study" :api="api" @available="setStudyAvailable"/>
  </template>

@@ -1,6 +1,6 @@
 // Single UI framework and visual system. The semantic surface tokens below
 // are also exposed to native controls in style.css; both surfaces share it.
-// StyleKit Corporate Clean v1.0.0 (light); dark is CCN's semantic mapping.
+// AstrBot v4.29.4 visual reference; independent CCN semantic mapping.
 import {createVuetify} from 'vuetify'
 import {
  VApp,VBtn,VCard,VCardTitle,VCardText,VCardActions,VIcon,VList,VListItem,VListItemTitle,VListSubheader,
@@ -10,8 +10,9 @@ import {aliases,mdi} from 'vuetify/iconsets/mdi-svg'
 import 'vuetify/styles'
 
 export const semantic = {
- ccnLight:{canvas:'#f8fafc',surface:'#ffffff',paper:'#ffffff',panel:'#f1f5f9',text:'#0f172a',muted:'#607088',line:'#d1d5db','line-soft':'#e5e7eb','control-line':'#76869b',primary:'#1e40af','primary-text':'#ffffff',selected:'#eff6ff','selected-ink':'#1e40af',accent:'#92400e','accent-surface':'#fff7ed',danger:'#b91c1c','danger-surface':'#fef2f2',success:'#047857',focus:'#3b82f6',overlay:'#10182885','reader-shadow':'none'},
- ccnDark:{canvas:'#131922',surface:'#1c2532',paper:'#1c2532',panel:'#27364d',text:'#e7edf6',muted:'#a4b1c3',line:'#53647a','line-soft':'#344052','control-line':'#8593a9',primary:'#93b4ff','primary-text':'#13275a',selected:'#27364d','selected-ink':'#cadbff',accent:'#f4ca86','accent-surface':'#352c22',danger:'#ffb4ab','danger-surface':'#40282b',success:'#6ee7b7',focus:'#93b4ff',overlay:'#08090baa','reader-shadow':'none'}
+ ccnLight:{canvas:'#ffffff',chrome:'#fdfcfc',surface:'#ffffff',paper:'#ffffff',panel:'#ededee',text:'#1b1c1d',muted:'#62666b',line:'#d0d0d0','line-soft':'#e1e1e1','control-line':'#787878',primary:'#3c96ca','primary-text':'#10232e',link:'#216b97',selected:'#e7f2f8','selected-ink':'#206b96',accent:'#92550c','accent-surface':'#fff8e1',danger:'#a92826','danger-surface':'#f9e4e4',success:'#187642',focus:'#246e9a',overlay:'#12121280'},
+ ccnDark:{canvas:'#1a1a1a',chrome:'#242424',surface:'#242424',paper:'#1a1a1a',panel:'#2d2e30',text:'#e8eaed',muted:'#b8b8b8',line:'#515151','line-soft':'#3a3a3a','control-line':'#858585',primary:'#5ba4d4','primary-text':'#11232e',link:'#82c4e9',selected:'#2d3c45','selected-ink':'#91c5e6',accent:'#f4c66a','accent-surface':'#3d351a',danger:'#ffb0aa','danger-surface':'#3d2525',success:'#8ed978',focus:'#84c9ea',overlay:'#111111aa'}
+
 } as const
 type Palette = typeof semantic[keyof typeof semantic]
 function colors(t:Palette){
@@ -33,8 +34,8 @@ export const ui = createVuetify({
  }},
  defaults:{
   VCard:{elevation:0,rounded:'lg'},
-  VBtn:{rounded:'lg',height:44,elevation:0},
-  VList:{bgColor:'transparent',density:'comfortable'},VListItem:{rounded:'lg',minHeight:44},
+  VBtn:{rounded:'lg',height:40,elevation:0,variant:'tonal'},
+  VList:{bgColor:'transparent',density:'comfortable'},VListItem:{rounded:'lg',minHeight:40},
   VTextField:{variant:'outlined',density:'comfortable',hideDetails:'auto',color:'primary'},
   VTextarea:{variant:'outlined',hideDetails:'auto',color:'primary'},
   VSelect:{variant:'outlined',density:'comfortable',hideDetails:'auto',color:'primary'},

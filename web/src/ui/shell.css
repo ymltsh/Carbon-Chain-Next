@@ -1,0 +1,62 @@
+/* Two task modes share one application frame but never share their navigation.
+   The desktop window frame scrolls independently, like AstrBot's dashboard. */
+.ui-app-shell{min-width:0;min-height:100dvh;background:var(--chrome)}
+.skip-link{position:fixed;left:12px;top:12px;z-index:20;transform:translateY(-150%);background:var(--paper);padding:12px;border:2px solid var(--focus);border-radius:8px}
+.skip-link:focus{transform:translateY(0)}
+.ui-toolbar{height:var(--header-height);min-height:var(--header-height);display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr);gap:8px;align-items:center;padding:0 12px 0 20px;background:var(--chrome);position:sticky;top:0;z-index:5}
+.ui-toolbar__brand,.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand-mark{display:grid;place-items:center;width:24px;height:24px;flex:none;color:var(--primary)}
+.brand-name{font:600 19px/1 "Outfit Variable",var(--font-ui);white-space:nowrap}
+.brand-name em{font-style:normal;font-weight:400;color:var(--muted)}
+.ui-toolbar__tools,.header-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.ui-toolbar .v-btn,.ui-toolbar button,.ui-toolbar a.surface-switch{height:34px!important;min-height:34px!important;padding:6px 8px;border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap}
+.ui-toolbar .icon-button{min-width:36px;width:36px}
+.ui-toolbar .console-badge{color:var(--muted);font-size:12px;white-space:nowrap}
+.network-status{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;padding:4px 8px;white-space:nowrap}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+.status-dot.available{background:var(--primary)}
+.ui-shell-body{display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr);min-height:calc(100dvh - var(--header-height));min-width:0}
+.ui-content-frame{min-width:0;min-height:0;margin:0 6px 6px 0;background:var(--canvas);border:1px solid var(--line-soft);border-radius:12px;overflow:auto;scrollbar-gutter:stable}
+.console-shell .ui-content-frame{padding:8px}
+.console-shell main{width:100%;max-width:var(--page-max);padding:16px 16px 32px;margin:0 auto;min-width:0}
+.workspace-page{min-width:0}
+.console-shell main[data-page=overview]{max-width:1560px}
+.app-sidebar{background:var(--chrome);padding:8px 16px 16px;min-width:0;overflow:auto}
+.nav-group{padding:8px 0;margin:0 0 8px}
+.nav-group p{font-size:12px;line-height:1.4;color:var(--muted);font-weight:500;padding:0 10px 6px}
+.nav-group a{display:flex;align-items:center;min-height:38px;gap:12px;padding:8px 10px;border-radius:8px;text-decoration:none;color:var(--muted);font-weight:500;margin:0 0 2px;overflow-wrap:anywhere}
+.nav-group a[aria-current=page]{background:var(--selected);color:var(--selected-ink)}
+.nav-group a:hover{color:var(--text);background:var(--panel)}
+.nav-toggle,.mobile-nav-head,.nav-scrim{display:none}
+.surface-switch{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--control-line);border-radius:var(--radius-control);font-weight:500;text-decoration:none;max-width:100%;color:var(--text);overflow-wrap:anywhere}
+.surface-switch.primary{border-color:var(--primary);color:var(--primary-text)}
+.surface-switch.quiet{border-color:transparent;color:var(--link)}
+@media(min-width:761px){
+ .ui-app-shell{height:100dvh;min-height:0;display:grid;grid-template-rows:var(--header-height) minmax(0,1fr);overflow:hidden}
+ .ui-shell-body{height:100%;min-height:0}
+ .ui-content-frame{height:calc(100% - 6px)}
+}
+@media(max-width:960px) and (min-width:761px){
+ :root{--sidebar-width:208px}
+ .app-sidebar{padding-inline:10px}
+}
+@media(max-width:760px){
+ .ui-toolbar{display:flex;justify-content:space-between;padding:4px 12px;gap:4px}
+ .ui-toolbar__brand{min-width:0;flex:1}
+ .brand-name{font-size:15px}
+ .ui-toolbar .v-btn,.ui-toolbar button,.ui-toolbar a.surface-switch{height:44px!important;min-height:44px!important}
+ .ui-toolbar .icon-button{width:44px;min-width:44px}
+ .network-status{display:none}
+ .ui-toolbar__tools{gap:2px;flex:none}
+ .ui-shell-body{display:block}
+ .ui-content-frame{border:0;border-radius:0;margin:0;overflow:visible}
+ .console-shell .ui-content-frame{padding:0}
+ .console-shell main{padding:20px 16px 36px}
+ .nav-toggle{display:inline-flex}
+ .app-sidebar{display:none;position:fixed;z-index:8;top:0;bottom:0;left:0;width:min(280px,90vw);height:100dvh;box-shadow:0 0 30px #0004;overflow:auto}
+ .app-sidebar.mobile-open{display:block}
+ .nav-scrim{display:block;position:fixed;inset:0;z-index:7;border:0;border-radius:0;background:var(--overlay);width:100vw;max-width:none;height:100dvh}
+ .nav-scrim:hover:not(:disabled){background:var(--overlay)}
+ .mobile-nav-head{display:flex;align-items:center;justify-content:space-between;padding:0 8px;border-bottom:1px solid var(--line-soft)}
+}
+@media(max-width:360px){.brand-name{font-size:13px}.brand-mark{display:none}.console-shell main{padding:16px 12px 28px}}

@@ -2,6 +2,7 @@
 import {ref,computed,watch,nextTick} from 'vue'
 import {Orbit,Mail,Feather,Globe2,Sun,Moon,ChevronDown,ArrowLeft,ArrowRight,BookOpen,PenLine,Users,Check,RefreshCw,SlidersHorizontal,Search} from 'lucide-vue-next'
 import {failureText,type useMailbox,type Summary} from './useMailbox'
+import AppShell from './ui/AppShell.vue'
 import type {Page} from './workspaceRoute'
 const props=defineProps<{mailbox:ReturnType<typeof useMailbox>;dark:boolean;mobilePane:'list'|'reader';unreadCount:number;isUnread:(l:Summary)=>boolean;studyEnabled:boolean;routeWarning:string;href:(page:Page)=>string}>()
 const emit=defineEmits<{navigate:[page:Page];toggleTheme:[];selectWorld:[id:number];selectPerson:[id:number];openLetter:[l:Summary];back:[];flip:[n:number];compose:[];review:[person:number,letter:number,body:string]}>()
@@ -23,15 +24,14 @@ function focusWork(){void nextTick(()=>document.getElementById('workbench')?.foc
 function link(e:MouseEvent,page:Page){if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();emit('navigate',page)}
 </script>
 <template>
- <a class="skip-link" href="#workbench" @click.prevent="focusWork">跳至通信工作台</a>
- <header class="app-header mail-header">
-  <div class="brand"><span class="brand-mark"><Orbit :size="24" :stroke-width="1.8"/></span><span class="brand-name">Carbon Chain <em>Next</em></span></div>
-  <div class="header-tools">
+ <AppShell kind="mail">
+ <template #skip><a class="skip-link" href="#workbench" @click.prevent="focusWork">跳至通信工作台</a></template>
+ <template #brand><div class="brand"><span class="brand-mark"><Orbit :size="24" :stroke-width="1.8"/></span><span class="brand-name">Carbon Chain <em>Next</em></span></div></template>
+ <template #tools>
    <a class="surface-switch outline" :href="href('overview')" @click="link($event,'overview')"><SlidersHorizontal :size="18"/><span>控制台</span></a>
    <v-btn variant="text" class="icon-button" type="button" :aria-label="dark?'切换浅色主题':'切换深色主题'" :title="dark?'切换浅色主题':'切换深色主题'" @click="emit('toggleTheme')"><Sun v-if="dark" :size="18"/><Moon v-else :size="18"/></v-btn>
-  </div>
- </header>
- <div class="mail-shell mail-layout">
+ </template>
+ <template #sidebar>
   <aside class="address-book" aria-label="通讯录" :class="{'address-open':addressOpen||!pal}">
    <button class="mobile-address-toggle" type="button" :aria-expanded="addressOpen||!pal" aria-controls="address-content" @click="addressOpen=!addressOpen"><Users :size="18"/> 通讯录 <span>{{pal?.name||'选择笔友'}}</span><ChevronDown :size="18"/></button>
    <div id="address-content" class="address-content">
@@ -48,6 +48,7 @@ function link(e:MouseEvent,page:Page){if(e.button!==0||e.ctrlKey||e.metaKey||e.s
     <p v-else class="sidebar-empty">暂无笔友。</p>
    </div>
   </aside>
+ </template>
   <main id="workbench" tabindex="-1" class="mail-workbench" aria-label="通信">
    <p v-if="locked" role="alert" class="banner danger">{{mailboxWarning}}</p>
    <p v-else-if="error" role="alert" class="banner danger">{{error}}</p>
@@ -92,5 +93,5 @@ function link(e:MouseEvent,page:Page){if(e.button!==0||e.ctrlKey||e.metaKey||e.s
     </div>
    </template>
   </main>
- </div>
+ </AppShell>
 </template>
