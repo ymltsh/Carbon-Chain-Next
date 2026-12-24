@@ -4,7 +4,7 @@
 
 ## 当前运行结构
 
-单进程 Python 3.12、FastAPI、Pydantic、SQLAlchemy Core 和 SQLite。Vue 3、TypeScript、原生 HTML 控件、Lucide 图标与 Vite 生成静态资源，FastAPI 同端口托管。[Vue 工作台](web/src/App.vue) 负责交互与布局，[信箱状态](web/src/useMailbox.ts) 维护当前世界、笔友、分页、选中信件、请求序号、草稿及确认流程；[主题及已读状态](web/src/appearance.ts) 与信箱逻辑独立。浏览器本地存储保存草稿及其请求标识、主题偏好和按信箱/笔友划分的已读编号；会话存储保存阅读选择与页码，不保存原信正文或模型凭据。[工作区路由](web/src/workspaceRoute.ts) 用 hash 白名单与信箱 UUID/数字编号恢复页面、作用域、阅读和页码；没有正文、草稿、名称或凭据。全局导航与信箱状态持续存在，模型、服务、学习、创作、自主管理分别在独立页面。明暗主题、响应式布局与测试见 [UI 设计](docs/UI_DESIGN.md)。前端通过同源 HTTP 访问 [FastAPI 服务](app/main.py)。
+单进程 Python 3.12、FastAPI、Pydantic、SQLAlchemy Core 和 SQLite。Vue 3、TypeScript、原生 HTML 控件、Lucide 图标与 Vite 生成静态资源，FastAPI 同端口托管。[Vue 应用协调层](web/src/App.vue) 管理共享状态及路由；互斥挂载的 [通信 UI](web/src/MailSurface.vue) 与 [控制台](web/src/ConsoleSurface.vue) 各自呈现页头、侧栏和内容，[信箱状态](web/src/useMailbox.ts) 维护当前世界、笔友、分页、选中信件、请求序号、草稿及确认流程；[主题及已读状态](web/src/appearance.ts) 与信箱逻辑独立。浏览器本地存储保存草稿及其请求标识、主题偏好和按信箱/笔友划分的已读编号；会话存储保存阅读选择与页码，不保存原信正文或模型凭据。[工作区路由](web/src/workspaceRoute.ts) 用 hash 白名单与信箱 UUID/数字编号恢复页面、作用域、阅读和页码；没有正文、草稿、名称或凭据。通信状态持续存在；控制台的管理作用域从通信选择分离，只有明确打开某笔友信箱才切换通信对象。管理 URL 的 scopeWorld/scopePerson 与通信 world/person/letter/offset 独立校验。同源 API 与身份权限没有变化，双壳是任务层分离而非权限隔离。[产品导航与参考依据](docs/UI_SURFACES.md)。明暗主题、响应式布局与测试见 [UI 设计](docs/UI_DESIGN.md)。前端通过同源 HTTP 访问 [FastAPI 服务](app/main.py)。
 
 ```mermaid
 flowchart TD
