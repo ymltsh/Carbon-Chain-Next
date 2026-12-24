@@ -11,9 +11,9 @@ from pathlib import Path
 import httpx
 from playwright.async_api import async_playwright, expect
 from sqlalchemy import create_engine
-from app.post import letters, failures
-
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from app.post import letters, failures
 
 async def main():
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
