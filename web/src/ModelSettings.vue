@@ -183,23 +183,23 @@ onMounted(()=>run(refresh))
 .source-list{padding:0}
 .source-list .hint{padding:12px}
 .source-row{width:100%;min-width:0;text-align:left;border-radius:var(--radius-control,8px);min-height:64px!important;max-width:100%;margin:2px 0}
-.source-row:deep(.v-list-item__prepend){gap:8px;color:var(--muted)}
+.source-row:deep(.v-list-item__prepend){color:var(--muted);padding-right:12px}.source-row:deep(.v-list-item__prepend svg){width:16px;height:16px;flex:none}
 .source-row:deep(.v-list-item__spacer){display:none}
 .source-row:deep(.v-list-item__append){margin-left:4px}
 .source-row:deep(.v-list-item__content){min-width:0}
-.source-title,.source-subtitle{overflow-wrap:anywhere;white-space:normal;word-break:break-word}
+.source-title,.source-subtitle{overflow-wrap:anywhere;white-space:normal;word-break:break-word}.source-row:deep(.source-title){font-size:14px!important;line-height:1.45;font-weight:500}.source-row:deep(.source-subtitle){font-size:12px!important;line-height:1.5;opacity:1}
 .source-select{display:none}
-.detail-head{align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:16px}
+.detail-head{align-items:flex-start;border-bottom:1px solid var(--line-soft);padding-bottom:8px}
 .detail-head>div{min-width:0;flex:1}
 .detail-head p{margin-top:4px}
 .model-form,.route-group{max-width:640px;min-width:0}
-.form-group{padding:12px 0;border-bottom:1px solid var(--line-soft);display:grid;gap:12px}
+.form-group{padding:8px 0;border-bottom:1px solid var(--line-soft);display:grid;gap:8px}
 .form-group h3{font-size:16px;line-height:1.4}
 .form-group label:not(.checkbox-label),.route-group label{display:block;min-width:0}
 .form-group label input,.route-group label select{margin-top:4px;min-width:0}
 .form-group .hint,.readonly-note{margin:0}
 .readonly-note{padding:16px 0}
-.form-actions{justify-content:flex-end;margin-top:16px}.model-settings .workspace-title{margin-bottom:16px}.model-settings .workspace-tabs{margin-bottom:16px}
+.form-actions{justify-content:flex-end;margin-top:12px}.model-settings .workspace-title{margin-bottom:16px}.model-settings .workspace-tabs{margin-bottom:16px}
 .form-actions :deep(.v-btn__content),.workspace-tabs :deep(.v-btn__content){gap:8px}
 .route-group{display:grid;gap:12px;border:0;border-bottom:1px solid var(--line);padding:20px 0;margin:0}
 .route-group:first-child{padding-top:0}

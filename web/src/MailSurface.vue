@@ -58,7 +58,7 @@ function link(e:MouseEvent,page:Page){if(e.button!==0||e.ctrlKey||e.metaKey||e.s
     <div v-if="!canSend" class="banner info"><span><b>暂时无法寄出信件。</b> 可以先写草稿，配置完成后再寄出。</span><a class="surface-switch quiet" :href="href('models')" @click="link($event,'models')">前往控制台 <ArrowRight :size="16"/></a></div>
     <div class="mail-stage" :class="{'has-mail':!!(letters.length||meta)}">
      <section class="workbench-head">
-      <div class="heading-main"><div class="eyebrow path"><Globe2 :size="16"/>{{current?.name}}</div><h1>{{pal.name}}</h1><p>{{current?.language}} · {{current?.render}} · 单程 {{delayText}}</p></div>
+      <div class="heading-main"><div class="eyebrow path"><Globe2 :size="16"/>{{current?.name}}</div><h1>{{pal.name}}</h1><p>{{current?.language}} · {{current?.render}} <span class="delay-meta">· 单程 {{delayText}}</span></p></div>
       <div class="workbench-actions"><v-btn color="primary" class="write-btn" @click="emit('compose')"><Feather :size="18"/>{{draft?.body?'继续写信':'写信'}}</v-btn></div>
      </section>
      <div v-if="loadingList&&!letters.length&&!meta" class="initial-state" role="status" aria-live="polite">正在整理信件…</div>

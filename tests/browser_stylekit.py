@@ -9,6 +9,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import httpx
@@ -76,11 +77,12 @@ async def main():
                     db=create_engine("sqlite:///"+str(Path(tmp)/"post.db"))
                     try:
                         with db.begin() as conn:
-                            conn.execute(letters.insert().values(person=pid,body=OLD,status="incoming",sent=1,due=1))
-                            conn.execute(letters.insert(),[dict(person=pid,body=f"合成旧信 {i}",status="answered",sent=i+2,due=i+2) for i in range(49)])
-                            conn.execute(letters.insert().values(person=pid,body=MARKER,status="answered",sent=100,due=100))
-                            conn.execute(letters.insert().values(person=pid,body=BODY,status="incoming",sent=101,due=101))
-                            conn.execute(letters.insert().values(person=other,body="诺拉的单独来信",status="incoming",sent=101,due=101))
+                            base=int(time.time())-6000
+                            conn.execute(letters.insert().values(person=pid,body=OLD,status="incoming",sent=base+1,due=base+1))
+                            conn.execute(letters.insert(),[dict(person=pid,body=f"合成旧信 {i}",status="answered",sent=base+i+2,due=base+i+2) for i in range(49)])
+                            conn.execute(letters.insert().values(person=pid,body=MARKER,status="answered",sent=base+100,due=base+100))
+                            conn.execute(letters.insert().values(person=pid,body=BODY,status="incoming",sent=base+101,due=base+101))
+                            conn.execute(letters.insert().values(person=other,body="诺拉的单独来信",status="incoming",sent=base+101,due=base+101))
                     finally:db.dispose()
 
                     for width,height in ((2048,1219),(1440,900),(390,844),(320,640)):
@@ -105,6 +107,8 @@ async def main():
                             assert geometry["reader"]["border"]=="0px" and geometry["reader"]["shadow"]=="none",geometry
                             assert geometry["reader"]["overflow"]=="auto" and geometry["list"]["overflow"]=="auto"
                             assert geometry["filterBorder"]=="0px",geometry
+                            assert await p.locator(".world-select select").evaluate("e=>getComputedStyle(e).appearance")!="none"
+                            assert await p.locator(".delay-meta").evaluate("e=>getComputedStyle(e).whiteSpace")=="nowrap"
                         else:await p.locator(".letter-row").first.click()
                         await expect(p.locator(".letter-body")).to_have_text(BODY)
                         for theme in ("light","dark"):
@@ -141,6 +145,9 @@ async def main():
                         if width>=1440:await p.locator(".source-row").filter(has_text="深海写信").click()
                         else:await p.get_by_label("选择配置").select_option(provider["ref"])
                         await expect(p.get_by_role("region",name="连接详情")).to_be_visible()
+                        if width in (1440,2048):
+                            assert await p.get_by_role("button",name="保存连接",exact=True).evaluate("e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44}"),"model form action clipped"
+                            assert await p.locator(".source-row").filter(has_text="深海写信").locator(".source-title").evaluate("e=>getComputedStyle(e).fontSize")=="14px"
                         await layout_check(p,f"{width}-dark-models");await shot(p,f"{width}-dark-models")
                         await p.get_by_role("button",name="切换浅色主题").click();await layout_check(p,f"{width}-light-models");await shot(p,f"{width}-light-models")
                         assert not outside,outside
