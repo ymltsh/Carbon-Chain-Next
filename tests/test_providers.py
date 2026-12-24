@@ -217,3 +217,42 @@ class ProviderRoutes(unittest.TestCase):
             v1=revision()
             self.assertEqual(revision(),v1)
             with patch.dict(os.environ,{"NEXT_API_KEY":"key2"}):self.assertNotEqual(revision(),v1)
+
+    def test_environment_rotation_keeps_paused_original_private_until_confirmation(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+             "NEXT_DATA":tmp,"NEXT_DELAY":"86400","NEXT_MODEL":"synthetic-env",
+             "NEXT_BASE_URL":"http://127.0.0.1:1/v1","NEXT_API_KEY":"fixture-old-key"},clear=True):
+            with TestClient(make_app(),base_url=ORIGIN,headers={"Origin":ORIGIN}) as a:
+                a.headers["X-Mailbox-ID"]=a.get("/api/catalog").json()["mailbox"]
+                def create(c,path,**payload):
+                    r=c.post("/api/"+path,json=payload);self.assertEqual(r.status_code,200,r.text);return r.json()
+                w=create(a,"worlds",name="W",lore="Synthetic",language="X",render="English")["id"]
+                p=create(a,"people",world=w,name="P",persona="Synthetic")["id"]
+                previous=create(a,"letters",person=p,body="env-private-old-marker",request=str(uuid4()))["id"]
+                create(a,"creative/apply",kind="book",world=w,person=p,
+                       source=json.dumps({"entries":[{"key":["env-private-old-marker"],"content":"env-worldbook-marker"}]}),
+                       request=str(uuid4()))
+                old=next(x for x in a.get("/api/settings").json()["providers"] if x["ref"]=="env")["revision"]
+            with patch.dict(os.environ,{"NEXT_API_KEY":"fixture-new-key"}):
+                app=make_app()
+                with TestClient(app,base_url=ORIGIN,headers={"Origin":ORIGIN}) as b:
+                    b.headers["X-Mailbox-ID"]=b.get("/api/catalog").json()["mailbox"]
+                    env=next(x for x in b.get("/api/settings").json()["providers"] if x["ref"]=="env")
+                    self.assertNotEqual(env["revision"],old)
+                    new=create(b,"letters",person=p,body="env-new-original",request=str(uuid4()))["id"]
+                    with app.state.engine.begin() as db:
+                        db.execute(letters.update().where(letters.c.id.in_([previous,new])).values(due=0))
+                    model=AsyncMock(side_effect=["new reply","old reply"])
+                    with patch("app.post.compose",model):
+                        self.assertTrue(asyncio.run(step(app.state.engine,60)));model.assert_not_awaited()
+                        self.assertTrue(asyncio.run(step(app.state.engine,60)));model.assert_awaited_once()
+                        messages,target=model.await_args.args
+                        self.assertEqual(target.revision,env["revision"])
+                        self.assertNotIn("env-private-old-marker",str(messages));self.assertNotIn("env-worldbook-marker",str(messages))
+                        self.assertIn("env-new-original",str(messages))
+                        create(b,f"reroute/{previous}",ref="env",revision=env["revision"])
+                        self.assertTrue(asyncio.run(step(app.state.engine,60)))
+                        self.assertFalse(asyncio.run(step(app.state.engine,60)))
+                        self.assertEqual(model.await_count,2)
+                        with app.state.engine.connect() as db:
+                            self.assertEqual(db.scalars(select(letters.c.reply_to).where(letters.c.status=="incoming").order_by(letters.c.id)).all(),[new,previous])

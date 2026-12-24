@@ -29,6 +29,7 @@ class TestMail(unittest.TestCase):
                 letter=dict(person=ids[0],body="Secret",request=str(uuid4()))
                 self.assertEqual(add("letters",**letter),add("letters",**letter))
                 self.assertEqual(c.post("/api/letters",json={**letter,"body":"X"}).status_code,409)
+                self.assertEqual(c.post("/api/letters",json={**letter,"person":ids[1]}).status_code,409)
                 self.assertEqual(c.post("/api/letters",json=letter,headers={"origin":"http://other"}).status_code,403)
                 for person in ids[1:]:
                     self.assertEqual(c.get(f"/api/letters/{person}/page").json()["rows"],[])
@@ -49,6 +50,8 @@ class TestMail(unittest.TestCase):
                     with TestClient(make_app(),base_url=origin,headers={"origin":origin}) as c:
                         c.headers["X-Mailbox-ID"] = c.get("/api/catalog").json()["mailbox"]
                         self.assertFalse(c.get("/api/catalog").json()["configured"])
+                        self.assertEqual(c.get("/api/catalog").json()["worlds"],[])
+                        self.assertEqual(c.get("/api/catalog").json()["people"],[])
                         data = {"person":1, "body":"Letter", "request":str(uuid4())}
                         self.assertEqual(c.post("/api/letters", json=data).status_code,503)
                         self.assertEqual(c.post("/api/retry/1",json={}).status_code,503)

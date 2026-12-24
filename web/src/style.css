@@ -36,3 +36,20 @@ label input,label textarea{margin-top:6px}
 @media(max-width:720px){.layout,.box{display:block}header{flex-wrap:wrap}header small{font-size:11px}aside .row{margin:4px 0}.pal{display:inline-flex;width:auto;padding:10px}nav{max-height:145px;border-right:0;border-bottom:1px solid #e7ecf4}article{padding:22px}h1{font-size:22px}}
 
 .hint{margin:0 0 18px;font-size:13px;color:#53647f;overflow-wrap:anywhere}
+
+/* Long names and mixed-language letters must never push the workbench or a
+   modal wider than the viewport. Keep the writing action reachable when the
+   usable viewport becomes short (e.g. an on-screen keyboard). */
+.welcome p,article b,dialog h2,dialog p,dialog small{overflow-wrap:anywhere}
+.row>*{min-width:0}
+dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+dialog form,dialog section,dialog fieldset{min-width:0}
+dialog .row{flex-wrap:wrap}
+dialog textarea[aria-label="正文"]{max-height:44dvh}
+@media(max-width:720px){
+ main>.row{flex-wrap:wrap}
+ main>.row>div{flex:1 1 100%}
+ main>.row>button{flex:0 0 auto}
+ .pal{max-width:100%}
+ dialog{padding:18px}
+}
