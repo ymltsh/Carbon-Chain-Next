@@ -97,6 +97,48 @@ class ProviderRoutes(unittest.TestCase):
             self.assertEqual(bound(db,first).ref,a)
         self.assertEqual(self.client.get(f"/api/letters/{self.person}").json()[0]["body"],original)
 
+    def assert_paused_history_isolated(self, *, delete):
+        a=self.save("A");b=self.save("B");self.post("bindings",ref=a)
+        first=self.send("isolated-alpha-original")
+        self.post("creative/apply",kind="book",world=self.world,person=self.person,
+                  source=json.dumps({"entries":[{"key":["isolated-alpha-original"],
+                                                "content":"fixture-worldbook-match"}]}),request=str(uuid4()))
+        if delete:
+            self.post(f"providers/{a}/delete",revision=self.meta(a)["revision"])
+        else:
+            self.save("A",ref=a,revision=self.meta(a)["revision"],model="new-version",key=None)
+        self.post("bindings",ref=b)
+        second=self.send("beta-original")
+        with self.app.state.engine.begin() as db:
+            db.execute(letters.update().where(letters.c.id.in_([first,second])).values(due=0))
+        model=AsyncMock(side_effect=["beta reply","alpha reply"])
+        with patch("app.post.compose",model):
+            self.assertTrue(asyncio.run(step(self.app.state.engine,60)))
+            model.assert_not_awaited()
+            self.assertTrue(asyncio.run(step(self.app.state.engine,60)))
+            model.assert_awaited_once()
+            msgs,target=model.await_args.args
+            self.assertEqual(target.ref,b)
+            self.assertNotIn("isolated-alpha-original",str(msgs))
+            self.assertNotIn("fixture-worldbook-match",str(msgs))
+            self.assertIn("beta-original",str(msgs))
+            rows=self.client.get(f"/api/letters/{self.person}").json()
+            self.assertEqual((rows[0]["body"],rows[0]["status"]),("isolated-alpha-original","paused_provider"))
+            self.post(f"reroute/{first}",ref=b,revision=self.meta(b)["revision"])
+            self.assertTrue(asyncio.run(step(self.app.state.engine,60)))
+            self.assertFalse(asyncio.run(step(self.app.state.engine,60)))
+            self.assertEqual(model.await_count,2)
+            self.assertIn("isolated-alpha-original",str(model.await_args.args[0]))
+            self.assertIn("fixture-worldbook-match",str(model.await_args.args[0]))
+            with self.app.state.engine.connect() as db:
+                self.assertEqual(db.scalars(select(letters.c.reply_to).where(letters.c.status=="incoming").order_by(letters.c.id)).all(),[second,first])
+
+    def test_deleted_provider_does_not_leak_paused_history(self):
+        self.assert_paused_history_isolated(delete=True)
+
+    def test_changed_provider_revision_does_not_leak_paused_history(self):
+        self.assert_paused_history_isolated(delete=False)
+
     def test_probe_uses_no_history_and_never_returns_key_or_output(self):
         a=self.save("A");self.post("bindings",ref=a);self.send("private synthetic history")
         with patch("app.main.compose",AsyncMock(return_value="sensitive output")) as probe:

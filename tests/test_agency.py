@@ -130,6 +130,44 @@ class Autonomy(unittest.TestCase):
             self.assertEqual(db.scalars(select(plans.c.state).order_by(plans.c.id)).all(),["coalesced","coalesced","consumed"])
         self.assertFalse(self.step(m))
 
+    def test_background_context_uses_only_perceived_mail(self):
+        a,b=self.ids;self.configure(a,budget=12)
+        wait=AsyncMock(return_value=json.dumps({"action":"wait","plan":{"after_seconds":300,"note":"Later"}}))
+        self.send(a,"known-wait");self.step(wait)
+        self.send(a,"known-silence");self.step(AsyncMock(return_value='{"action":"silence"}'))
+        for status in ("queued","paused_provider","waiting_actor","waiting_budget","failed","no_reply"):
+            ident=self.send(a,"denied-"+status)
+            with self.app.state.engine.begin() as db:
+                db.execute(letters.update().where(letters.c.id==ident).values(status=status,due=self.clock-1 if status!="queued" else self.clock+9999))
+        self.send(b,"other-world-secret")
+        with self.app.state.engine.begin() as db:
+            db.execute(letters.update().where(letters.c.person==b).values(due=self.clock+9999))
+        self.post("creative/apply",kind="book",world=1,person=a,source=json.dumps({"entries":[
+            {"key":["denied-paused_provider"],"content":"denied-worldbook"},
+            {"key":["known-silence"],"content":"known-worldbook"}]}),request=str(uuid4()))
+        self.clock+=301
+        model=AsyncMock(return_value='{"action":"write","body":"authored-in-transit"}')
+        # Directly claim a background event to exercise history filtering even
+        # when other states exist, without automatically releasing a budget wait.
+        from app.agency import background,finish
+        def wake():
+            with patch("app.agency.time.time",return_value=self.clock),patch("app.post.compose",model):
+                with self.app.state.engine.begin() as db:work=background(db,self.clock)
+                self.assertIsNotNone(work)
+                asyncio.run(finish(self.app.state.engine,600,work))
+                return work
+        first=wake();self.assertEqual(first.kind,"plan")
+        with self.app.state.engine.begin() as db:
+            db.execute(actors.update().where(actors.c.person==a).values(next_heartbeat=self.clock+60))
+        self.clock+=60
+        second=wake();self.assertEqual(second.kind,"heartbeat")
+        for call in model.await_args_list:
+            content=str(call.args[0])
+            self.assertNotIn("denied-",content);self.assertNotIn("other-world-secret",content)
+            self.assertIn("known-silence",content);self.assertIn("known-wait",content)
+            self.assertIn("known-worldbook",content)
+        self.assertIn("authored-in-transit",str(model.await_args.args[0]))
+
     def test_pause_while_running_drops_result(self):
         a,_=self.ids;self.configure(a)
         self.send(a,"Synthetic original")

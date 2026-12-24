@@ -8,6 +8,7 @@ from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 
 from app.providers import providers, profiles, bind
+from app.agency import events
 from app.post import (database, worlds, people, letters, failures, step, worker,
                       context, HISTORY_CHARS, HISTORY_RECORDS)
 
@@ -84,6 +85,8 @@ class Delivery(unittest.IsolatedAsyncioTestCase):
     async def test_history_budget_preserves_full_current_and_mailbox(self):
         for i in range(20):
             self.send(str(i)*6000, 1)
+        with self.engine.begin() as db:
+            db.execute(letters.update().values(status="answered"))
         current = "x"*12000
         last = self.send(current, 2)
         with self.engine.connect() as db:
@@ -93,6 +96,36 @@ class Delivery(unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(sum(len(m["content"]) for m in messages), HISTORY_CHARS)
             self.assertLessEqual(len(messages), HISTORY_RECORDS)
             self.assertEqual(len(self.rows()),21)
+
+    async def test_only_committed_perceptions_enter_history(self):
+        """Unprocessed/cancelled rows are not experiences even when due."""
+        denied=("queued","paused_provider","waiting_actor","waiting_budget","failed","generating","no_reply")
+        for status in denied:
+            ident=self.send("denied-"+status,10)
+            with self.engine.begin() as db:
+                db.execute(letters.update().where(letters.c.id==ident).values(status=status))
+        for status in ("answered","deferred","no_reply"):
+            ident=self.send("known-"+status,10)
+            with self.engine.begin() as db:
+                db.execute(letters.update().where(letters.c.id==ident).values(status=status))
+                if status!="answered":
+                    db.execute(events.insert().values(person=1,kind="letter",token=status,letter=ident,
+                        state="wait" if status=="deferred" else "silence",started=10))
+        with self.engine.begin() as db:
+            db.execute(letters.insert().values(person=1,reply_to=None,body="authored on return trip",
+                sent=10,due=100,status="incoming"))
+        self.send("future",100)
+        self.send("other world",10,person=2)
+        current=self.send("current",11)
+        with self.engine.connect() as db, patch("app.post.time.time",return_value=11):
+            row=db.execute(select(letters).where(letters.c.id==current)).one()
+            for autonomous in (False,True):
+                content=str(context(db,row,autonomous=autonomous))
+                for status in denied:self.assertNotIn("denied-"+status,content)
+                for status in ("answered","deferred","no_reply"):self.assertIn("known-"+status,content)
+                self.assertIn("authored on return trip",content)
+                self.assertNotIn("future",content)
+                self.assertNotIn("other world",content)
 
     async def test_timeout_empty_and_success_continue_after_restart(self):
         for name in ("private timeout","private empty","next"): self.send(name,1)

@@ -69,19 +69,27 @@ def context(db, letter, *, autonomous=False):
     identity = db.scalar(select(identities.c.identity).where(identities.c.world==w.id))
     if identity:
         prompt += f"\n这位笔友在此世界选择向你公开的身份：{identity}。这不是已经发生过的共同经历。"
-    # The pal knows replies they have already written even on the return trip.
-    # Only originals delivered before this one can enter this actor's history.
+    # A due timestamp is not proof of perception. Only a committed response
+    # or autonomous decision can put an original into the role's history.
+    # Legacy "no_reply" rows may be created by turning off autonomy before
+    # delivery; require a completed decision for those ambiguous rows.
+    now = int(time.time())
     prior = letters.alias("original")
-    earlier = or_(prior.c.due < letter.due, and_(prior.c.due == letter.due, prior.c.id < letter.id))
-    earlier_self = or_(letters.c.due < letter.due,
-                       and_(letters.c.due == letter.due, letters.c.id < letter.id))
-    outgoing = and_(letters.c.status!="incoming", letters.c.reply_to.is_(None), earlier_self)
-    authored = and_(letters.c.status=="incoming", letters.c.sent <= int(time.time()),
-                    or_(and_(prior.c.person==p.id,earlier),letters.c.reply_to.is_(None)))
-    seen_at = case((letters.c.status=="incoming",letters.c.sent),else_=letters.c.due)
+    perceived_silence = select(agency.events.c.id).where(
+        agency.events.c.person == p.id, agency.events.c.letter == letters.c.id,
+        agency.events.c.state.in_(("wait", "silence"))).exists()
+    outgoing = and_(letters.c.reply_to.is_(None), letters.c.id != letter.id,
+                    letters.c.due <= now,
+                    or_(letters.c.status.in_(("answered", "deferred")),
+                        and_(letters.c.status == "no_reply", perceived_silence)))
+    # The role already knows an authored reply while it is still on its
+    # return trip. A retried older original may follow newer known replies.
+    authored = and_(letters.c.status == "incoming", letters.c.sent <= now,
+                    or_(prior.c.person == p.id, letters.c.reply_to.is_(None)))
+    seen_at = case((letters.c.status == "incoming", letters.c.sent), else_=letters.c.due)
     q = (select(letters.c.status, letters.c.body).select_from(
         letters.outerjoin(prior, letters.c.reply_to == prior.c.id))
-        .where(letters.c.person == p.id, letters.c.status != "failed", or_(outgoing, authored))
+        .where(letters.c.person == p.id, or_(outgoing, authored))
         .order_by(seen_at.desc(), letters.c.id.desc()).limit(HISTORY_RECORDS - 1))
     remaining = HISTORY_CHARS - len(letter.body)
     history = []
