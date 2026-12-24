@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {ref, computed, onMounted, watch} from 'vue'
+import {VAlert,VBtn,VCard,VChip,VList,VListItem,VListItemTitle,VListItemSubtitle} from 'vuetify/components'
 import {Server, Plus, Route, BookOpen, CheckCircle2, AlertCircle, ArrowRight, RefreshCw, Trash2} from 'lucide-vue-next'
 type Section = 'connections' | 'routing'
 interface Provider {ref:string;name:string;model:string;base_url:string;revision:string;has_key:boolean;configured:boolean}
@@ -83,166 +84,142 @@ async function bind(){
 }
 onMounted(()=>run(refresh))
 </script>
+
 <template>
 <section class="model-settings" aria-label="模型配置">
- <header class="workspace-title">
-  <h1>模型配置</h1>
-  <p class="muted">管理模型接口与连接，按用途决定向哪个模型发送请求。</p>
- </header>
+ <header class="workspace-title"><h1>模型配置</h1><p class="muted">管理模型接口与连接，按用途决定向哪个模型发送请求。</p></header>
  <nav class="workspace-tabs" aria-label="模型配置分区">
-  <button type="button" :class="{on:section==='connections'}" :aria-current="section==='connections'?'page':undefined" @click="showSection('connections')"><Server :size="18"/>模型连接</button>
-  <button type="button" :class="{on:section==='routing'}" :aria-current="section==='routing'?'page':undefined" @click="showSection('routing')"><Route :size="18"/>分场景路由</button>
+  <VBtn :variant="section==='connections'?'tonal':'text'" :color="section==='connections'?'primary':undefined" :aria-current="section==='connections'?'page':undefined" @click="showSection('connections')"><Server :size="18"/>模型连接</VBtn>
+  <VBtn :variant="section==='routing'?'tonal':'text'" :color="section==='routing'?'primary':undefined" :aria-current="section==='routing'?'page':undefined" @click="showSection('routing')"><Route :size="18"/>分场景路由</VBtn>
  </nav>
- <div v-if="busy&&!loaded" class="workspace-card load-state">正在读取已保存的配置…</div>
- <div v-else-if="!loaded" class="workspace-card load-state"><p>未能读取模型配置。</p><button class="outline" type="button" @click="run(refresh)"><RefreshCw :size="16"/>重试</button></div>
+ <VCard v-if="busy&&!loaded" class="settings-card load-state" variant="outlined">正在读取已保存的配置…</VCard>
+ <VCard v-else-if="!loaded" class="settings-card load-state" variant="outlined"><p>未能读取模型配置。</p><VBtn variant="outlined" type="button" @click="run(refresh)"><RefreshCw :size="16"/>重试</VBtn></VCard>
  <template v-else>
  <section v-show="section==='connections'" class="connection-grid" aria-label="连接管理">
-  <aside class="connection-sources workspace-card" aria-label="已保存的模型连接">
-   <div class="section-head"><h2>连接列表</h2><span class="count">{{providers.length}}</span></div>
+  <VCard tag="aside" class="connection-sources settings-card" variant="outlined" aria-label="已保存的模型连接">
+   <div class="section-head"><h2>连接列表 <small class="count">{{providers.length}}</small></h2><VBtn class="add-source" color="primary" variant="text" :aria-pressed="selected==='new'" :disabled="busy" @click="select('new')"><Plus :size="18"/>新增连接</VBtn></div>
    <fieldset class="source-controls" :disabled="busy">
-    <button class="outline full add-source" type="button" :aria-pressed="selected==='new'" @click="select('new')"><Plus :size="18"/>新增连接</button>
-    <div class="source-list">
-     <button v-for="p in providers" :key="p.ref" class="source-row" type="button" :class="{on:selected===p.ref}" :aria-current="selected===p.ref?'true':undefined" @click="select(p.ref)">
-      <Server :size="18"/>
-      <span class="source-text"><strong>{{p.name}}</strong><small>{{p.model||'未指定模型'}}</small><small class="source-status" :class="{configured:p.configured}"><CheckCircle2 v-if="p.configured" :size="16"/><AlertCircle v-else :size="16"/>{{p.configured?'可用':'未配置'}}</small></span>
-     </button>
+    <VList class="source-list" nav lines="two" color="primary" density="comfortable" bg-color="transparent">
+     <VListItem v-for="p in providers" :key="p.ref" class="source-row" tag="button" type="button" role="button" :active="selected===p.ref" :aria-current="selected===p.ref?'true':undefined" :disabled="busy" @click="select(p.ref)">
+      <template #prepend><Server :size="18"/></template>
+      <VListItemTitle class="source-title">{{p.name}}</VListItemTitle><VListItemSubtitle class="source-subtitle">{{p.model||'未指定模型'}}</VListItemSubtitle>
+      <template #append><VChip :color="p.configured?'success':'warning'" variant="tonal" size="small">{{p.configured?'可用':'未配置'}}</VChip></template>
+     </VListItem>
      <p v-if="!providers.length" class="hint">尚无已保存的连接。</p>
-    </div>
+    </VList>
     <label class="source-select">选择配置<select :value="selected" @change="select(($event.target as HTMLSelectElement).value)"><option value="new">新增配置</option><option v-for="p in providers" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}} · {{p.configured?'可用':'未配置'}}</option></select></label>
    </fieldset>
-  </aside>
-  <section class="connection-detail workspace-card" aria-label="连接详情">
-   <header class="section-head detail-head">
-    <div><h2>{{original?.name||'新增连接'}}</h2><p class="hint">{{original?.base_url||'填写接口地址、模型名称和访问密钥。'}}</p></div>
-    <span v-if="original" class="source-status" :class="{configured:original.configured}"><CheckCircle2 v-if="original.configured" :size="16"/><AlertCircle v-else :size="16"/>{{original.configured?'可用':'未配置'}}</span>
+  </VCard>
+  <VCard tag="section" class="connection-detail settings-card" variant="outlined" aria-label="连接详情">
+   <header class="section-head detail-head"><div><h2>{{original?.name||'新增连接'}}</h2><p class="hint">{{original?.base_url||'填写接口地址、模型名称和访问密钥。'}}</p></div>
+    <VChip v-if="original" :color="original.configured?'success':'warning'" variant="tonal"><CheckCircle2 v-if="original.configured" :size="16"/><AlertCircle v-else :size="16"/>{{original.configured?'可用':'未配置'}}</VChip>
    </header>
    <fieldset :disabled="busy" class="plain-fields">
-    <form @submit.prevent="save">
+    <form @submit.prevent="save" class="model-form">
      <div class="form-group">
       <h3>基本信息</h3>
-      <div class="form-fields">
-       <label>配置名称<input v-model.trim="form.name" maxlength="80" required :readonly="selected==='env'"/></label>
-       <label>模型名称<input v-model.trim="form.model" maxlength="80" required :readonly="selected==='env'"/></label>
-      </div>
+      <label>配置名称<input v-model.trim="form.name" maxlength="80" required :readonly="selected==='env'"/></label>
+      <label>模型名称<input v-model.trim="form.model" maxlength="80" required :readonly="selected==='env'"/></label>
       <label>接口地址<input v-model.trim="form.base_url" type="url" maxlength="1000" required :readonly="selected==='env'" placeholder="https://example.com/v1"/></label>
      </div>
      <div class="form-group" v-if="selected!=='env'">
       <h3>访问凭据</h3>
-      <label>新密钥<input v-model="form.key" type="password" maxlength="2048" autocomplete="new-password" :placeholder="original?.has_key?'已设置（不显示原值）':'未设置'"/></label>
+      <label>新密钥<input v-model="form.key" type="password" maxlength="2048" autocomplete="new-password" :placeholder="original?.has_key?'留空不变（已设置）':'未设置'"/></label>
       <p v-if="original && original.base_url!==form.base_url" class="hint">地址已改变，旧密钥不会转移；请填写新密钥。</p>
       <label v-else-if="original?.has_key" class="checkbox-label"><input type="checkbox" v-model="form.clear_key"/> 清除已有密钥</label>
       <p class="hint">密钥仅由服务端使用，存放在本机数据库中。内置快照不含密钥，请勿分享原始数据库。</p>
      </div>
      <p v-else class="readonly-note hint">启动环境是只读配置。修改环境变量后重启；也可以新增独立配置。</p>
      <div class="form-actions">
-      <button v-if="selected!=='env'" class="primary" type="submit">保存连接</button>
-      <button v-if="original?.configured" class="outline" type="button" @click="check">测试已保存连接</button>
-      <button v-if="original&&selected!=='env'" class="outline delete-connection" type="button" @click="remove"><Trash2 :size="16"/>删除连接</button>
+      <VBtn v-if="selected!=='env'" color="primary" variant="flat" type="submit" :disabled="busy">保存连接</VBtn>
+      <VBtn v-if="original?.configured" variant="outlined" type="button" :disabled="busy" @click="check">测试已保存连接</VBtn>
+      <VBtn v-if="original&&selected!=='env'" color="error" variant="text" type="button" :disabled="busy" @click="remove"><Trash2 :size="16"/>删除连接</VBtn>
      </div>
     </form>
    </fieldset>
-  </section>
+  </VCard>
  </section>
- <section v-show="section==='routing'" class="routing-layout" aria-label="分场景路由管理">
-  <fieldset :disabled="busy" class="workspace-card route-scope">
+ <VCard v-show="section==='routing'" tag="section" class="settings-card routing-layout" variant="outlined" aria-label="分场景路由管理">
+  <fieldset :disabled="busy" class="route-scope route-group">
    <legend class="sr-only">应用范围</legend>
-   <div class="section-head"><div><h2>应用范围</h2><p class="hint">角色绑定优先于全局设置。已有去信不会因切换目标而转发。</p></div>
+   <h2>应用范围</h2><p class="hint">角色绑定优先于全局设置。已有去信不会因切换目标而转发。</p>
    <label>应用范围<select v-model="scope" @change="routeChoice"><option value="default">全局默认</option><option v-for="p in people" :key="p.id" :value="'person:'+p.id">{{p.name}}（世界 #{{p.world}}，笔友 #{{p.id}}）</option></select></label>
-   </div>
   </fieldset>
-  <fieldset :disabled="busy" class="workspace-card route-card">
+  <fieldset :disabled="busy" class="route-card route-group">
    <legend class="sr-only">对话与角色决策</legend>
    <div class="route-head"><Server :size="18"/><div><h2>对话与角色决策</h2><p class="hint">负责普通回信和自主笔友的判断。未设全局时使用启动环境。</p></div></div>
    <p class="effective-value">当前生效 · {{activeConversation}}</p>
-   <div class="form-actions route-actions">
-    <label>使用配置<select v-model="binding"><option v-if="scope!=='default'" value="inherit">跟随全局默认</option><option value="none">暂停新信</option><option v-for="p in providers" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}} · {{p.configured?'可用':'未配置'}}</option></select></label>
-    <button class="primary" type="button" @click="bind">保存投递目标</button>
-   </div>
+   <label>使用配置<select v-model="binding"><option v-if="scope!=='default'" value="inherit">跟随全局默认</option><option value="none">暂停新信</option><option v-for="p in providers" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}} · {{p.configured?'可用':'未配置'}}</option></select></label>
+   <div class="form-actions"><VBtn color="primary" variant="flat" type="button" :disabled="busy" @click="bind">保存投递目标</VBtn></div>
   </fieldset>
-  <fieldset :disabled="busy" class="workspace-card route-card">
+  <fieldset :disabled="busy" class="route-card route-group">
    <legend class="sr-only">记忆整理</legend>
    <div class="route-head"><Route :size="18"/><div><h2>记忆整理</h2><p class="hint">可使用独立模型整理角色记忆。</p></div></div>
    <p class="effective-value">当前生效 · {{activeMemory}}</p>
    <p class="hint">独立模型在普通与自主来信处理成功后接收本次原信、回信或行动和相关旧记忆。每封最多额外调用一次，单独计费。失败不影响已保存的回信。</p>
-   <div class="form-actions route-actions">
-    <label>记忆模型<select v-model="memoryChoice"><option v-if="scope!=='default'" value="inherit">跟随全局记忆设置</option><option value="off">默认处理（自主模式由角色整理）</option><option v-for="p in providers.filter(x=>x.configured)" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}}</option></select></label>
-    <button class="primary" type="button" :disabled="!memoryTarget&&!['inherit','off'].includes(memoryChoice)" @click="saveMemory">保存记忆模型</button>
-   </div>
+   <label>记忆模型<select v-model="memoryChoice"><option v-if="scope!=='default'" value="inherit">跟随全局记忆设置</option><option value="off">默认处理（自主模式由角色整理）</option><option v-for="p in providers.filter(x=>x.configured)" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}}</option></select></label>
+   <div class="form-actions"><VBtn color="primary" variant="flat" type="button" :disabled="busy||!memoryTarget&&!['inherit','off'].includes(memoryChoice)" @click="saveMemory">保存记忆模型</VBtn></div>
   </fieldset>
-  <section class="workspace-card route-card">
-   <div class="section-head"><div class="route-head"><BookOpen :size="18"/><div><h2>历史信件复盘</h2><p class="hint">指导模型全局独立设置，仅在主动复盘时调用。</p></div></div><button class="outline" type="button" :disabled="busy" @click="emit('study')">选择指导模型 <ArrowRight :size="16"/></button></div>
+  <section class="route-card route-group">
+   <div class="route-head"><BookOpen :size="18"/><div><h2>历史信件复盘</h2><p class="hint">指导模型全局独立设置，仅在主动复盘时调用。</p></div></div>
+   <div class="form-actions"><VBtn variant="outlined" type="button" :disabled="busy" @click="emit('study')">选择指导模型 <ArrowRight :size="16"/></VBtn></div>
   </section>
- </section>
+ </VCard>
  </template>
- <p v-if="notice||busy&&loaded" class="workspace-card notice" :class="{failure:failed}" role="status">{{notice||'处理中…'}}</p>
+ <VAlert v-if="notice||busy&&loaded" class="settings-notice" :color="failed?'error':'info'" variant="tonal" :icon="false" role="status">{{notice||'处理中…'}}</VAlert>
 </section>
 </template>
 <style scoped>
-.model-settings{max-width:100%;min-width:0}
-.model-settings .workspace-title p{margin-top:4px}
-.connection-grid{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:16px;align-items:start}
-.connection-grid>*{min-width:0}
+.model-settings{min-width:0}
+.settings-card{border-color:var(--line);border-radius:var(--radius-card,12px);padding:24px;min-width:0;box-shadow:none;background:var(--surface)}
+.connection-grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
+.connection-sources{padding:16px 8px}
+.connection-sources .section-head{padding:0 8px 8px;gap:4px}
+.connection-sources .section-head h2{font-size:16px}
 .section-head,.form-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.section-head h2,.route-head h2{font-size:14px}
-.count{font-size:12px;color:var(--muted)}
+.section-head h2,.route-head h2,.route-scope h2{font-size:18px;line-height:1.4;font-weight:650}
+.count{font-size:12px;color:var(--muted);margin-left:4px}
 .source-controls,.plain-fields{border:0;padding:0;margin:0;min-width:0}
-.add-source{margin:16px 0 12px}
-.source-list{display:flex;flex-direction:column;gap:4px}
-.source-row{display:flex;align-items:flex-start;justify-content:flex-start;text-align:left;gap:12px;border:1px solid transparent;background:transparent;padding:12px;width:100%;min-width:0;font-weight:500}
-.source-row>svg{margin-top:4px;color:var(--muted)}
-.source-row.on{background:var(--selected);color:var(--selected-ink);border-color:var(--line)}
-.source-text{display:grid;flex:1;gap:2px;min-width:0;overflow-wrap:anywhere}
-.source-text small{line-height:1.4}
-.source-status{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:12px;max-width:100%;flex:none}
-.source-status.configured{color:var(--primary)}
-.source-select{display:none;margin-top:8px}
-.detail-head{align-items:flex-start;border-bottom:1px solid var(--line-soft);padding-bottom:16px}
+.source-list{padding:0}
+.source-list .hint{padding:12px}
+.source-row{width:100%;min-width:0;text-align:left;border-radius:var(--radius-control,8px);min-height:64px!important;max-width:100%;margin:2px 0}
+.source-row:deep(.v-list-item__prepend){gap:8px;color:var(--muted)}
+.source-row:deep(.v-list-item__spacer){display:none}
+.source-row:deep(.v-list-item__append){margin-left:4px}
+.source-row:deep(.v-list-item__content){min-width:0}
+.source-title,.source-subtitle{overflow-wrap:anywhere;white-space:normal;word-break:break-word}
+.source-select{display:none}
+.detail-head{align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:16px}
 .detail-head>div{min-width:0;flex:1}
 .detail-head p{margin-top:4px}
-.form-group{padding-block:12px;border-bottom:1px solid var(--line-soft)}
-.form-group h3{font-size:14px;margin-bottom:8px}
-.form-group label{min-width:0}
-.form-group label:not(:has(input[type=checkbox])){display:grid;grid-template-columns:minmax(100px,1fr) minmax(160px,480px);align-items:center;gap:16px;padding:8px 0;min-height:60px}
-.form-group label:not(:has(input[type=checkbox])) input{margin:0}
-.form-group .checkbox-label{justify-content:flex-end}
-.form-group .hint{text-align:left}
-@media(max-width:760px){.form-group label:not(:has(input[type=checkbox])){grid-template-columns:1fr;gap:8px;padding:8px 0;min-height:0}.form-group .checkbox-label{justify-content:flex-start}}
-.checkbox-label{font-weight:500}
-.form-group .hint,.readonly-note{margin-top:12px}
+.model-form,.route-group{max-width:640px;min-width:0}
+.form-group{padding:16px 0;border-bottom:1px solid var(--line);display:grid;gap:16px}
+.form-group h3{font-size:16px;line-height:1.4}
+.form-group label:not(.checkbox-label),.route-group label{display:block;min-width:0}
+.form-group label input,.route-group label select{margin-top:8px;min-width:0}
+.form-group .hint,.readonly-note{margin:0}
+.readonly-note{padding:16px 0}
 .form-actions{justify-content:flex-start;margin-top:16px}
-.delete-connection{margin-left:auto;color:var(--danger)}
-.routing-layout{display:grid;gap:0;padding:0 20px;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius)}
-.routing-layout .workspace-card{min-width:0;margin:0;background:transparent;box-shadow:none;border:none;border-radius:0;border-bottom:1px solid var(--line-soft);padding:20px 0}
-.routing-layout .workspace-card:last-child{border-bottom:0}
-.route-card:has(.route-actions){display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,340px);gap:4px 24px;align-items:start}
-.route-card:has(.route-actions)>:not(.route-actions){grid-column:1}
-.route-card .route-actions{grid-column:2;grid-row:1/4;align-self:center;display:grid;justify-content:stretch;gap:8px;margin:0}
-.route-card .route-actions label{max-width:none}
-.route-card .route-actions button{justify-self:end}
-.route-card .effective-value{justify-self:start;margin:4px 0;background:var(--panel);padding:8px 12px}
-.route-card>p.hint{margin:4px 0}
-@media(max-width:760px){.routing-layout{padding:0 12px}.route-card:has(.route-actions){grid-template-columns:1fr;gap:8px}.route-card .route-actions{grid-column:1;grid-row:auto}.route-card .route-actions button{justify-self:stretch}}
-.route-scope .section-head{align-items:center}
-.route-scope label{min-width:min(230px,100%);max-width:100%;flex:0 1 270px}
-.route-scope .section-head>div{flex:1 1 200px;min-width:0}
+.form-actions :deep(.v-btn__content),.workspace-tabs :deep(.v-btn__content){gap:8px}
+.route-group{display:grid;gap:12px;border:0;border-bottom:1px solid var(--line);padding:20px 0;margin:0}
+.route-group:first-child{padding-top:0}
+.route-group:last-child{border-bottom:0;padding-bottom:0}
+.route-group .form-actions{margin-top:0}
 .route-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .route-head>svg{flex:none;color:var(--primary);margin-top:4px}
 .route-head p{margin-top:4px}
-.effective-value{font-size:13px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--panel);margin:16px 0 12px}
-.route-actions{align-items:flex-end;justify-content:flex-end}
-.route-actions label{flex:1 1 260px;min-width:0;max-width:480px}
-.notice{margin-top:16px;color:var(--text);font-size:13px}
-.notice.failure{color:var(--danger)}
+.effective-value{font-size:14px;padding:8px 12px;border-radius:var(--radius-control,8px);background:var(--panel);margin:0}
+.settings-notice{margin-top:16px;overflow-wrap:anywhere}
 .load-state{display:grid;justify-items:start;gap:12px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(max-width:900px){
+@media(max-width:1000px){
  .connection-grid{grid-template-columns:minmax(0,1fr)}
+ .connection-sources{padding:16px}
  .source-list,.add-source{display:none}
  .source-select{display:block}
 }
-@media(max-width:460px){
- .form-actions>button{width:100%}
- .delete-connection{margin-left:0}
- .route-card .section-head>button{width:100%}
+@media(max-width:600px){
+ .settings-card{padding:16px}
+ .form-actions>*{max-width:100%;flex:1 1 auto}
 }
 </style>

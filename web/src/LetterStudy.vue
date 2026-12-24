@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
+import {VAlert,VBtn,VCard,VChip} from 'vuetify/components'
 type Api=(path:string,data?:object)=>Promise<any>
 interface State{enabled:boolean;version:string;ref:string|null;revision:string|null}
 interface Target{ref:string;revision:string;name:string;model:string;base_url:string;configured:boolean}
@@ -45,23 +46,34 @@ async function analyze(){
 }
 defineExpose({dismiss:()=>dialog.value?.close(),review:(person:number,letter:number,body:string)=>open({person,letter,body})})
 </script>
+
 <template>
 <dialog ref="dialog" aria-labelledby="study-title" @close="seq++;report=null;selection=undefined">
  <section class="study">
-  <div class="row"><h2 id="study-title">历史信件复盘</h2><button type="button" @click="dialog?.close()">关闭</button></div>
+  <header class="review-heading"><h2 id="study-title">历史信件复盘</h2><VBtn variant="text" type="button" @click="dialog?.close()">关闭</VBtn></header>
   <template v-if="selection">
-   <h3>已选原信</h3><p class="original">{{selection.body}}</p>
-   <template v-if="report"><h3>语言指导</h3><small>{{report.model}} · {{new Date(report.created*1000).toLocaleString()}}</small><p class="notes">{{report.notes}}</p></template>
-   <p v-if="bound && cfg?.enabled">指导连接：{{bound.name}} · {{bound.model}}（{{bound.base_url}}）</p>
-   <p v-else-if="!busy">未绑定有效指导连接。请关闭后打开“学习设置”重新选择。</p>
-   <button v-if="!already" type="button" :disabled="busy||!bound||!cfg?.enabled" @click="analyze">分析这封原信</button>
+   <div class="review-section"><h3>已选原信</h3><VCard variant="outlined" class="review-original"><p class="original">{{selection.body}}</p></VCard></div>
+   <div v-if="report" class="review-section"><div class="report-heading"><h3>语言指导</h3><VChip variant="tonal">{{report.model}}</VChip><small>{{new Date(report.created*1000).toLocaleString()}}</small></div><p class="notes">{{report.notes}}</p></div>
+   <p v-if="bound && cfg?.enabled" class="hint">指导连接：{{bound.name}} · {{bound.model}}（{{bound.base_url}}）</p>
+   <VAlert v-else-if="!busy" color="warning" variant="tonal" :icon="false">未绑定有效指导连接。请关闭后打开“学习设置”重新选择。</VAlert>
+   <div v-if="!already" class="review-actions"><VBtn color="primary" variant="flat" type="button" :disabled="busy||!bound||!cfg?.enabled" @click="analyze">分析这封原信</VBtn></div>
   </template>
-  <p role="status" aria-live="polite">{{busy?'处理中……':msg}}</p>
+  <p role="status" aria-live="polite" class="hint">{{busy?'处理中……':msg}}</p>
  </section>
 </dialog>
 </template>
 <style scoped>
-.study{max-width:100%}.study fieldset{padding:16px;border:1px solid var(--line)}.study label{display:block;margin:8px 0}
-.study select{max-width:100%;display:block}.study button{border:1px solid var(--line);border-radius:.4rem;padding:4px 8px}
-.original,.notes{white-space:pre-wrap;overflow-wrap:anywhere}.original{max-height:12rem;overflow:auto}.notes{margin:8px 0 20px}
+.study{max-width:100%;min-width:0;display:grid;gap:16px}
+.review-heading,.report-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.review-heading{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:8px}
+.review-heading h2{font-size:20px;font-weight:650}
+.review-section{display:grid;gap:8px;min-width:0}
+.review-section h3{font-size:16px;font-weight:650}
+.review-original{background:var(--panel);border-color:var(--line);padding:16px;border-radius:var(--radius-control,8px)}
+.original,.notes{white-space:pre-wrap;overflow-wrap:anywhere}
+.original{max-height:12rem;overflow:auto;margin:0}
+.notes{margin:0;padding-bottom:8px}
+.report-heading small{color:var(--muted)}
+.review-actions{display:flex;justify-content:flex-end}
+.study>p{margin:0}
 </style>
