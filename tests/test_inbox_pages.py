@@ -58,6 +58,5 @@ class InboxPages(unittest.TestCase):
         self.assertIn(self.late,[l["id"] for l in after.json()["rows"]])
         self.assertEqual(after.json()["total"],101)
         self.assertEqual(self.c.get(f"/api/letters/{self.a}/{self.late}").json()["body"],"late arrival")
-        legacy=self.c.get(f"/api/letters/{self.a}").json()
-        self.assertEqual(len(legacy),101);self.assertIn("body",legacy[0])
+        self.assertEqual(self.c.get(f"/api/letters/{self.a}").status_code,404)
         self.assertEqual(self.c.get(f"/api/letters/{self.a}/page?selected={self.foreign}").json()["selected"],None)

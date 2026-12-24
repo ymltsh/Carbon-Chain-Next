@@ -95,7 +95,7 @@ async def main():
                     await expect(modal.get_by_role("status")).to_contain_text("已关闭")
                     await modal.get_by_role("button",name="关闭").click()
                     await expect(review).to_have_count(0)
-                    assert [r["body"] for r in (await c.get("/api/letters/"+str(pal))).json()]==[other,original]
+                    assert [r["preview"] for r in (await c.get(f"/api/letters/{pal}/page")).json()["rows"]]==[original,other]
                     assert len(calls)==1
                     print("PASS Chromium",browser.version,"M4 default off, separate route, explicit confirmation, source scope, saved review and disable; no external services.")
                     await browser.close()

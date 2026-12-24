@@ -79,8 +79,8 @@ class Creative(unittest.TestCase):
         injected=[x["content"].split("\n",1)[1] for x in out[1:-1]]
         self.assertTrue(injected)
         self.assertLessEqual(sum(map(len,injected)),6000)
-        self.assertEqual(self.c.get(f"/api/letters/{p}").json(),[])
-        self.assertEqual(self.c.get(f"/api/letters/{other}").json(),[])
+        self.assertEqual(self.c.get(f"/api/letters/{p}/page").json()["rows"],[])
+        self.assertEqual(self.c.get(f"/api/letters/{other}/page").json()["rows"],[])
         self.assertIsNone(self.app.state.worker)
 
     def test_card_preview_independent_instances_and_literal_extensions(self):
@@ -97,7 +97,7 @@ class Creative(unittest.TestCase):
         self.assertEqual(self.c.post("/api/creative/apply",json={**d,"world":self.west,"request":key}).status_code,409)
         p=x["person"]; other=self.commit(self.payload("card",{"name":"Jin","description":"West only"},self.west))
         self.assertNotEqual(p,other)
-        for i in (p,other):self.assertEqual(self.c.get(f"/api/letters/{i}").json(),[])
+        for i in (p,other):self.assertEqual(self.c.get(f"/api/letters/{i}/page").json()["rows"],[])
         msgs=[{"role":"system","content":"Base"},{"role":"user","content":"Bell"}]
         with self.app.state.engine.connect() as conn:
             extras=enrich_context(conn,p,msgs)

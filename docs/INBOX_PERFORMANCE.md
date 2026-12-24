@@ -12,7 +12,7 @@
 
 ## 最小改动
 
-- 保留原本 GET /api/letters/{person} 完整正文契约；新前端使用 /api/letters/{person}/page，默认 50 条，返回预览、当前页元数据、总数以及正在读的信的元数据，即使它不在这一页。
+- 旧全量 GET /api/letters/{person} 已移除。前端使用 /api/letters/{person}/page，默认 50 条，返回预览、当前页元数据、总数以及正在读的信的元数据，即使它不在这一页。
 - 页元数据内容哈希作为 ETag，客户端 If-None-Match 比对后无变化响应 304；正文单独 GET /api/letters/{person}/{letter}，遵守角色归属和到达时点校验。正文不可修改，不参与普通刷新；只在选择不同信件时读取。分页和原文响应带 Cache-Control: no-store，HTTP 缓存不保存私人信件。没有改变原文持久化和草稿机制。
 - 查询不以最大 ID 作为游标；每次按可见时间查询，能够发现此前未到达且编号更小的回信。页外的正在阅读项也检查失败状态和路由状态。普通翻页及刷新保留选中正文，浏览器标签页 sessionStorage 仅记住信箱/笔友/页码/信件编号（不保存原文），重载后还原；不跨信箱，浏览器储存受限时仍可以读写。
 - 页请求与正文请求独立使用序号及当前笔友、选中信件校验；迟到的响应不能覆盖新的选择。没有未完成请求时才发下一次轮询。不引入额外框架或事件流。
@@ -24,8 +24,7 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 (cd web && npm run build)
 CHROMIUM_BIN=/path/to/chromium PYTHONPATH=. .venv/bin/python tests/browser_inbox_pages.py
 CHROMIUM_BIN=/path/to/chromium PYTHONPATH=. .venv/bin/python tests/browser_drafts.py
-PYTHONPATH=. .venv/bin/python tests/measure_mailbox.py old
-PYTHONPATH=. .venv/bin/python tests/measure_mailbox.py new
+PYTHONPATH=. .venv/bin/python tests/measure_mailbox.py
 ```
 
 独立分支验收：32/32 后端、Vue 类型检查、Vite 生产构建。Chromium 158.0.8127.0 使用真实本机 HTTP 应用验证 50 条页、304、页外正在阅读的旧信状态改变、编号低的晚到回信、翻页与手动刷新保持阅读、笔友切换竞态、草稿保留；既有草稿（含本机合成模型）、自主设置 UI、自主真实本机合成端点、创作、复盘五套浏览器脚本全通过。真实供应商和目标机性能未验证。

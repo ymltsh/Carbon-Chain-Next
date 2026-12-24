@@ -129,9 +129,9 @@ async def main():
                         await send.click()
                     assert (await req.value).post_data_json['request']==ids[0]
                     await expect(page.locator('dialog[open]')).to_have_count(0)
-                    rows=(await client.get('/api/letters/1',headers=a)).json()
-                    assert [r['body'] for r in rows]==['Synthetic A','Synthetic newer']
-                    assert (await client.get('/api/letters/2',headers=a)).json()==[]
+                    rows=(await client.get('/api/letters/1/page',headers=a)).json()["rows"]
+                    assert [r['preview'] for r in rows]==['Synthetic newer','Synthetic A']
+                    assert (await client.get('/api/letters/2/page',headers=a)).json()["rows"]==[]
                     assert await page.evaluate('k=>localStorage.getItem(k)',key) is None
                     await page.get_by_role('button',name='Two').click();await open_letter()
                     await expect(body).to_have_value('Synthetic second pal')

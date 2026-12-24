@@ -71,9 +71,9 @@ class Delivery(unittest.IsolatedAsyncioTestCase):
                 with patch.dict(os.environ, {"NEXT_DATA":self.tmp.name}, clear=True):
                     with TestClient(make_app(),base_url="http://127.0.0.1:8765") as client:
                         client.headers["X-Mailbox-ID"]=client.get("/api/catalog").json()["mailbox"]
-                        self.assertFalse(any(r["reply_to"] for r in client.get("/api/letters/1").json()))
+                        self.assertFalse(any(r["reply_to"] for r in client.get("/api/letters/1/page").json()["rows"]))
                         with patch("app.main.time.time", return_value=15):
-                            self.assertEqual(sum(bool(r["reply_to"]) for r in client.get("/api/letters/1").json()),2)
+                            self.assertEqual(sum(bool(r["reply_to"]) for r in client.get("/api/letters/1/page").json()["rows"]),2)
             self.reopen()
             with patch("app.post.time.time", return_value=210):
                 self.assertTrue(await step(self.engine,5))

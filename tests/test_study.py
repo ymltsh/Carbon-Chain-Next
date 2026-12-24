@@ -92,7 +92,7 @@ class LetterStudy(unittest.TestCase):
             self.assertEqual(self.c.get(self.url).status_code,409)
             self.assertEqual(self.c.post(self.url,json=consent).status_code,409)
             self.post("letters", person=self.p, body="RP still works", request=str(uuid4()))
-            self.assertIn("RP still works",self.c.get(f"/api/letters/{self.p}").text)
+            self.assertIn("RP still works",self.c.get(f"/api/letters/{self.p}/page").text)
             again=self.enable()
             self.assertTrue(self.c.post(self.url,json=again).json()["cached"])
             call.assert_awaited_once()

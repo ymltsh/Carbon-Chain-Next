@@ -31,7 +31,7 @@ class TestMail(unittest.TestCase):
                 self.assertEqual(c.post("/api/letters",json={**letter,"body":"X"}).status_code,409)
                 self.assertEqual(c.post("/api/letters",json=letter,headers={"origin":"http://other"}).status_code,403)
                 for person in ids[1:]:
-                    self.assertEqual(c.get(f"/api/letters/{person}").json(),[])
+                    self.assertEqual(c.get(f"/api/letters/{person}/page").json()["rows"],[])
                 add("letters",person=ids[-1],body="New",request=str(uuid4()))
                 with app.state.engine.connect() as db:
                     messages=context(db,db.execute(letters.select().where(letters.c.person==ids[-1])).one())
@@ -40,7 +40,7 @@ class TestMail(unittest.TestCase):
                     self.assertNotIn("East",str(messages))
             with TestClient(make_app(),base_url=origin) as c:
                 c.headers["X-Mailbox-ID"] = c.get("/api/catalog").json()["mailbox"]
-                self.assertEqual(len(c.get(f"/api/letters/{ids[0]}").json()),1)
+                self.assertEqual(len(c.get(f"/api/letters/{ids[0]}/page").json()["rows"]),1)
 
     def test_unconfigured_mailbox(self):
         with tempfile.TemporaryDirectory() as root:
@@ -52,7 +52,7 @@ class TestMail(unittest.TestCase):
                         data = {"person":1, "body":"Letter", "request":str(uuid4())}
                         self.assertEqual(c.post("/api/letters", json=data).status_code,503)
                         self.assertEqual(c.post("/api/retry/1",json={}).status_code,503)
-                        self.assertEqual(c.get("/api/letters/1").json(),[])
+                        self.assertEqual(c.get("/api/letters/1/page").json()["rows"],[])
 
     def test_provider_failure_preserves_only_original(self):
         import asyncio
@@ -70,5 +70,5 @@ class TestMail(unittest.TestCase):
                     with app.state.engine.begin() as db:
                         db.execute(letters.update().values(due=0))
                     asyncio.run(step(app.state.engine, 0))
-                rows = c.get(f"/api/letters/{p['id']}").json()
+                rows = c.get(f"/api/letters/{p['id']}/page").json()["rows"]
                 self.assertEqual([(r["id"], r["status"]) for r in rows], [(sent["id"], "failed")])

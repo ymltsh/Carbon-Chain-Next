@@ -57,7 +57,56 @@ class Autonomy(unittest.TestCase):
 
     def mail(self,p):
         with patch("app.agency.time.time",return_value=self.clock):
-            return self.c.get(f"/api/letters/{p}").json()
+            rows=self.c.get(f"/api/letters/{p}/page").json()["rows"]
+            return [{**r,**self.c.get(f"/api/letters/{p}/{r['id']}").json()} for r in reversed(rows)]
+
+    def concert(self, person, note="Ask about concert"):
+        self.configure(person)
+        self.send(person,"Concert tomorrow")
+        self.step(AsyncMock(return_value=json.dumps(dict(
+            action="wait",plan=dict(note=note,after_seconds=300)))))
+        return self.info(person)["plans"][0]["id"]
+
+    def test_actor_retires_obsolete_plan_once(self):
+        a,b=self.ids
+        pid=self.concert(a)
+        self.concert(b,"Other private task")
+        self.send(a,"Cancelled, please don't ask")
+        model=AsyncMock(return_value=json.dumps(dict(action="silence",cancel_plans=[pid])))
+        self.step(model)
+        instruction=model.await_args.args[0][-1]["content"]
+        self.assertIn("Ask about concert",instruction)
+        self.assertNotIn("Other private task",instruction)
+        self.assertEqual(self.info(a)["plans"],[])
+        self.assertEqual(self.mail(a)[0]["status"],"no_reply")
+        self.assertEqual(len(self.info(b)["plans"]),1)
+        self.clock+=301
+        self.step(model)
+        self.assertEqual(model.await_count,2)  # only B wakes
+        self.assertIn("Other private task",model.await_args.args[0][-1]["content"])
+        self.assertEqual(len(self.info(a)["events"]),2)
+
+    def test_foreign_plan_rejects_whole_action(self):
+        a,b=self.ids
+        own=self.concert(a)
+        foreign=self.concert(b)
+        self.send(a,"Update")
+        self.step(AsyncMock(return_value=json.dumps(dict(
+            action="write",body="Never commit",cancel_plans=[own,foreign]))))
+        self.assertEqual(self.mail(a)[-1]["failure"],"invalid_decision")
+        self.assertEqual(self.info(a)["plans"][0]["id"],own)
+        self.assertEqual(self.info(b)["plans"][0]["id"],foreign)
+
+    def test_manual_cancel_wins_during_decision(self):
+        a,_=self.ids
+        pid=self.concert(a)
+        self.send(a,"Update")
+        async def respond(*args,**kwargs):
+            self.post(f"agency/{a}/plans/{pid}/cancel")
+            return json.dumps(dict(action="silence",cancel_plans=[pid]))
+        self.step(respond)
+        self.assertEqual(self.mail(a)[0]["failure"],"autonomy_cancelled")
+        self.assertEqual(self.mail(a)[1]["status"],"no_reply")
 
     def test_one_pipeline_defer_memory_future_and_budget(self):
         a,b=self.ids
@@ -186,9 +235,9 @@ class Autonomy(unittest.TestCase):
             with TestClient(make_app(),base_url=ORIGIN,headers={"Origin":ORIGIN}) as c:
                 c.headers["X-Mailbox-ID"]=c.get("/api/catalog").json()["mailbox"]
                 self.assertIsNone(c.app.state.worker)
-                row=c.get(f"/api/letters/{a}").json()[0]
+                row=c.get(f"/api/letters/{a}/page").json()["rows"][0]
                 self.assertEqual((row["status"],row["failure"]),("failed","interrupted"))
-                self.assertEqual(row["body"],"synthetic delayed")
+                self.assertEqual(row["preview"],"synthetic delayed")
                 cfg=c.get(f"/api/agency/{a}").json()
                 self.assertEqual(cfg["spent"],2)
                 self.assertEqual(cfg["plans"],[])

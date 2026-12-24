@@ -57,7 +57,7 @@ async def run():
                     page.once("dialog",lambda dialog:asyncio.create_task(dialog.accept()))
                     await modal.get_by_role("button",name="移除世界书").click()
                     await expect(modal.get_by_role("button",name="移除世界书")).to_have_count(0)
-                    assert (await c.get("/api/letters/1")).json()==[]
+                    assert (await c.get("/api/letters/1/page")).json()["rows"]==[]
                     assert not errors, errors
                     print("PASS Chromium",browser.version,"file preview without writes, explicit import, unsupported macro, reload, unlink; no model and no mail")
                     await browser.close()

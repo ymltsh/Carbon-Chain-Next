@@ -54,7 +54,7 @@ async def check_config(page, origin, client, headers):
         await row.click()
         await expect(page.locator('article p').first).to_have_text('Synthetic reply to fixture.')
         assert len(requests)==2 and requests[1][1]['messages'][-1]=={'role':'user','content':'Synthetic first letter.'}
-        assert (await client.get('/api/letters/2',headers=headers)).json()==[]
+        assert (await client.get('/api/letters/2/page',headers=headers)).json()["rows"]==[]
         await page.get_by_role('button',name='模型配置').click()
         await modal.get_by_label('选择配置').select_option(profile['ref'])
         await modal.get_by_label('接口地址').fill(endpoint+'/other')

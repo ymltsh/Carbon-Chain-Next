@@ -17,7 +17,7 @@ from sqlalchemy.dialects.sqlite import insert
 from .post import database, mailbox, worlds, identities, people, letters, failures, worker, compose, failure_category, recover_delivery
 from .runtime import local_settings, install_runtime
 from .backup import install_backups
-from .providers import (profiles, providers, bindings, effective, routes, queued_routes, bind, bound,
+from .providers import (profiles, providers, bindings, effective, routes, bind, bound,
                         base_url as checked_url)
 
 from .creative import MAX_PERSONA
@@ -296,17 +296,7 @@ def make_app():
             db.execute(people.update().where(people.c.id==pid).values(name=v.value.name,persona=v.value.persona))
             return {"id":pid}
 
-    from .inbox import visible, needs_route, router as inbox_router
-
-    @app.get("/api/letters/{person}")
-    def inbox(person: int):
-        with app.state.engine.connect() as db:
-            q = select(letters, failures.c.category.label("failure")).outerjoin(failures, failures.c.letter == letters.c.id).where(visible(person,int(time.time()))).order_by(letters.c.id)
-            # One route lookup per distinct profile, not a secret-bearing query per letter.
-            destinations=dict((r.letter,(r.ref,r.revision)) for r in db.execute(select(queued_routes)
-                .join(letters,letters.c.id==queued_routes.c.letter).where(letters.c.person==person)))
-            current={(p.ref,p.revision) for p in profiles(db).values() if p.ready}
-            return [{**x,"needs_route":needs_route(x,destinations.get(x["id"]),current)} for x in db.execute(q).mappings()]
+    from .inbox import router as inbox_router
 
     @app.post("/api/letters")
     def send(v: Letter):

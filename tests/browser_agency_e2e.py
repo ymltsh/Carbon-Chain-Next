@@ -87,7 +87,7 @@ async def main():
                     messages=calls[0]["messages"]
                     assert original in [m["content"] for m in messages if m["role"]=="user"]
                     assert "本次触发：letter" in str(messages) and hidden not in str(messages)
-                    assert (await client.get(f"/api/letters/{other}")).json()==[]
+                    assert (await client.get(f"/api/letters/{other}/page")).json()["rows"]==[]
                     await open_panel.click()
                     await expect(panel.get_by_text(memory)).not_to_be_visible()
                     await panel.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
@@ -110,7 +110,7 @@ async def main():
                     await page.get_by_role("textbox",name="正文").fill("Another synthetic original held during pause.")
                     await page.get_by_role("button",name="寄出信件").click()
                     for _ in range(30):
-                        rows=(await client.get(f"/api/letters/{person}")).json()
+                        rows=(await client.get(f"/api/letters/{person}/page")).json()["rows"]
                         if any(r["status"]=="waiting_actor" for r in rows):break
                         await asyncio.sleep(.2)
                     else:raise AssertionError("second original did not wait when paused")

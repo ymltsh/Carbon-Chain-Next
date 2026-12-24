@@ -77,7 +77,7 @@ class ProviderRoutes(unittest.TestCase):
         with patch("app.post.compose",AsyncMock(side_effect=AssertionError("no provider calls"))) as model:
             asyncio.run(step(self.app.state.engine,60))
             model.assert_not_awaited()
-        rows=self.client.get(f"/api/letters/{self.person}").json()
+        rows=self.client.get(f"/api/letters/{self.person}/page").json()["rows"][::-1]
         self.assertTrue(rows[0]["needs_route"])
         self.assertEqual(rows[0]["status"],"paused_provider")
         self.assertEqual(self.client.post(f"/api/reroute/{n1}",json={"ref":a,"revision":rev}).status_code,409)
@@ -99,7 +99,7 @@ class ProviderRoutes(unittest.TestCase):
         self.assertEqual(self.client.post("/api/letters",json={**data,"body":original.strip()}).status_code,409)
         with self.app.state.engine.connect() as db:
             self.assertEqual(bound(db,first).ref,a)
-        self.assertEqual(self.client.get(f"/api/letters/{self.person}").json()[0]["body"],original)
+        self.assertEqual(self.client.get(f"/api/letters/{self.person}/page").json()["rows"][0]["preview"],original)
 
     def assert_paused_history_isolated(self, *, delete):
         a=self.save("A");b=self.save("B");self.post("bindings",ref=a)
@@ -126,8 +126,8 @@ class ProviderRoutes(unittest.TestCase):
             self.assertNotIn("isolated-alpha-original",str(msgs))
             self.assertNotIn("fixture-worldbook-match",str(msgs))
             self.assertIn("beta-original",str(msgs))
-            rows=self.client.get(f"/api/letters/{self.person}").json()
-            self.assertEqual((rows[0]["body"],rows[0]["status"]),("isolated-alpha-original","paused_provider"))
+            rows=self.client.get(f"/api/letters/{self.person}/page").json()["rows"][::-1]
+            self.assertEqual((rows[0]["preview"],rows[0]["status"]),("isolated-alpha-original","paused_provider"))
             self.post(f"reroute/{first}",ref=b,revision=self.meta(b)["revision"])
             self.assertTrue(asyncio.run(step(self.app.state.engine,60)))
             self.assertFalse(asyncio.run(step(self.app.state.engine,60)))
@@ -154,7 +154,7 @@ class ProviderRoutes(unittest.TestCase):
             messages, profile=probe.await_args.args
             self.assertEqual(messages,[{"role":"user","content":"Connection test. Reply OK."}])
             self.assertEqual(profile.ref,a)
-        self.assertEqual(len(self.client.get(f"/api/letters/{self.person}").json()),1)
+        self.assertEqual(len(self.client.get(f"/api/letters/{self.person}/page").json()["rows"]),1)
         with patch("app.main.compose",AsyncMock(side_effect=TimeoutError("fixture-key-A private details"))):
             self.assertEqual(self.post("providers/"+a+"/test",revision=self.meta(a)["revision"]),{"ok":False,"category":"timeout"})
         invalid=self.client.post("/api/providers",json=dict(name="x",model="y",base_url="http://example.com",
@@ -202,7 +202,7 @@ class ProviderRoutes(unittest.TestCase):
             legacy=db.execute(letters.insert().values(person=self.person,body="old fixture",status="queued",sent=0,due=0)).lastrowid
         with patch("app.post.compose",AsyncMock()) as model:
             asyncio.run(step(self.app.state.engine,1));model.assert_not_awaited()
-        row=self.client.get(f"/api/letters/{self.person}").json()[0]
+        row=self.client.get(f"/api/letters/{self.person}/page").json()["rows"][0]
         self.assertEqual((row["id"],row["status"]),(legacy,"paused_provider"))
         from app.post import database
         from pathlib import Path
