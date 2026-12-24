@@ -11,8 +11,8 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python -m playwright install chromium
 # 已安装兼容 Chromium 时可改用 export CHROMIUM_BIN=/path/to/chromium
-for suite in drafts creative study agency_panel agency_e2e recovery inbox_pages; do
-  .venv/bin/python "tests/browser_${suite}.py" || exit 1
+for suite in drafts creative study agency_panel agency_e2e recovery inbox_pages viewports; do
+  PYTHONPATH=. .venv/bin/python "tests/browser_${suite}.py" || exit 1
 done
 ```
 
@@ -64,3 +64,10 @@ Alpha 稳定性修复的离线回归结果：41 项后端测试通过；vue-tsc�
 - 语言是提示词引导，不是硬约束：真实样本中完全陌生文字仍出现角色使用了不可读事实，最终一次烟测还偏离了书写语言映射；世界书、混合语言、已学词汇、个人例外的表现有正确也有失败。保持自然交流，不引入语义分类、翻译或强制过滤。详细成功与失败均保存在[问题记录](../issues.md#alpha-2-抽样记录)。
 
 独立真实抽样使用获准的官方 DeepSeek Flash 与合成资料，测试用 HTTPS 代理和正常 TLS，仅适用于验收环境；未变更生产网络策略。本轮 18 次 HTTP 200，23,375 tokens（12,355 输入，其中 768 命中缓存；11,020 输出），包含不符合预期的语言样本和一次 invalid_decision。最终契约真实样本成功创建45天目标的第一段约30天计划，未发生额外生成调用；完整分段由合成回归验证。按当时官方 Flash 峰时价格估算约 0.0167 美元，不是账单。目标设备、其他模型、长期来往和成本体验仍待实际使用，不据小样本推断长期成功率。
+
+
+## 本轮全面测试（19c7d45）
+
+以 [Next Step 本轮矩阵](NEXTSTEP_QA.md) 保存实际结果，而不是沿用之前的验收结论。独立基线 57/57，最终综合 67/67 后端通过；新增 M01–M08 八项交叉覆盖、供应商环境版本轮换和快照/队列恢复回归。新长笔友名/长信三视口真实 Chromium 红测发现横向溢出，最小 CSS 修复后同样场景通过。七套既有浏览器脚本外加新 viewport 脚本均实际执行；真实触屏系统输入法、软键盘及设备部署未连接，不计为实机通过。
+
+[记忆与隔离](NEXTSTEP_QA.md#2-长期记忆-m01m08) · [C01–C10 和 UI 证据](C_MATRIX_ACCEPTANCE.md) · [性能、部署及短时运行](PERFORMANCE_DEPLOYMENT_QA.md)。记忆 M01–M08、C01–C10 均有本轮离线通过证据；本机三规模信箱、三规模记忆检索与60秒实际回环运行亦通过。512不同词截断及非共享词语的跨语言检索可能漏召回。未执行24小时自然日长跑，不把时钟替身/60秒短测当作长期验收。真实模型样本和费用另见本轮矩阵。

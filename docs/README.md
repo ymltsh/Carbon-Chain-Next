@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [开发交接](../NEXT_STEP.md) · [提交问题](https://github.com/ymltsh/Carbon-Chain-Next/issues)
 
-[本分支验收记录与测试命令](ACCEPTANCE.md)
+[本分支验收记录与测试命令](ACCEPTANCE.md) · [最新逐项测试矩阵](NEXTSTEP_QA.md)
 
 ## 使用信箱
 

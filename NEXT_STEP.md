@@ -11,7 +11,7 @@ Alpha 可靠性修复与 Alpha 2 已进入 main。开发前核对当前提交与
 
 ## 下一轮 · 全面测试计划
 
-**先跑离线基线，再补记忆与恢复的交叉用例。** 本轮要回答三个问题。角色能否在话题重现时想起相关旧事？发生故障或切换信箱后，信件和记忆是否仍归正确的人？真实笔友体验是否值得继续通信？
+**本轮测试已执行，结果见 [最新逐项矩阵](docs/NEXTSTEP_QA.md)。** 静态计划保留下方供重复验收；无需把本轮测试与旧记录混为一谈。**先跑离线基线，再补记忆与恢复的交叉用例。** 本轮要回答三个问题。角色能否在话题重现时想起相关旧事？发生故障或切换信箱后，信件和记忆是否仍归正确的人？真实笔友体验是否值得继续通信？
 
 测试基线为 [d71feb0](https://github.com/ymltsh/Carbon-Chain-Next/commit/d71feb0f9292ea5275568442f5f71c8b8ae02b95)。该提交已有 57 项后端测试通过、Vue 类型检查和生产构建通过的记录。浏览器、真实模型、目标设备及下列新增场景需在待测提交上重新取证。下文是测试计划，已有脚本可能只覆盖同一行中的部分步骤。
 
@@ -49,6 +49,7 @@ git diff --check
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -p 'test_memory.py' -v
+.venv/bin/python -m unittest discover -s tests -p 'test_memory_matrix.py' -v
 .venv/bin/python -m unittest discover -s tests -p 'test_agency.py' -v
 ```
 
@@ -92,22 +93,22 @@ git diff --check
 .venv/bin/python -m playwright install chromium
 (
   failed=0
-  for suite in drafts creative study agency_panel agency_e2e recovery inbox_pages; do
+  for suite in drafts creative study agency_panel agency_e2e recovery inbox_pages viewports; do
     echo "Running $suite"
-    .venv/bin/python "tests/browser_${suite}.py" || failed=1
+    PYTHONPATH=. .venv/bin/python "tests/browser_${suite}.py" || failed=1
   done
   exit "$failed"
 )
 ```
 
-drafts 会调用 browser_config。另用 360×800、390×844 和 1440×900 视口，从空库走到收信与复盘。检查长角色名、长段落、混合语言、输入法组合、软键盘弹出、返回与刷新、连续切换笔友。正文可读，操作不被遮挡，草稿和阅读位置可恢复。用实际触屏设备补测键盘与滚动，记录设备和浏览器。
+drafts 会调用 browser_config。新增 viewports 使用 360×800、390×844 和 1440×900 视口，从空库走到收信与复盘。检查长角色名、长段落、混合语言、输入法组合、软键盘弹出、返回与刷新、连续切换笔友。正文可读，操作不被遮挡，草稿和阅读位置可恢复。用实际触屏设备补测键盘与滚动，记录设备和浏览器。
 
 ### 5. 性能、部署与恢复
 
-- [ ] **信箱**。运行 `PYTHONPATH=. .venv/bin/python tests/measure_mailbox.py`。对 0、100、1,000 封长信分别预热后空闲轮询 30 次。无变化时应返回 304 且响应正文为零，记录首次响应体、延迟和变更后恢复 200 的结果。见[历史对照](docs/INBOX_PERFORMANCE.md)。
-- [ ] **记忆**。补可重复的离线基准，分别生成 100、1,000、10,000 条经历。固定数据和查询，区分首次补索引、重复启动、单条写入、常见词、稀有词、无匹配和空查询。每组预热后至少 30 次，报告中位数、P95、数据库体积和峰值内存。并行观察寄信和收信延迟，避免只测独立 SQL。
-- [ ] **目标设备**。按[部署说明](docs/DEPLOYMENT.md)在 Debian 13 单进程裸跑。检查本机首次配置、局域网 HTTP 与受信 HTTPS、错误口令、Host 和 Origin、证书配置失败、重启与恢复。快照排除密钥和证书，损坏快照拒绝恢复，旧队列不得静默转投。
-- [ ] **持续运行**。建议本机替身运行 24 小时，间歇寄信并经历断连、跨日和重启。对账任务、预算、待办、信件与回信数量。记录内存走势和队列恢复时长。同机同配置比较基线，显著退化要复测定位，首次测量不设跨机器的绝对耗时门槛。
+- [x] **信箱**。运行 `PYTHONPATH=. .venv/bin/python tests/measure_mailbox.py`。对 0、100、1,000 封长信分别预热后空闲轮询 30 次。无变化时应返回 304 且响应正文为零，记录首次响应体、延迟和变更后恢复 200 的结果。见[历史对照](docs/INBOX_PERFORMANCE.md)。
+- [x] **记忆**。补可重复的离线基准，分别生成 100、1,000、10,000 条经历。固定数据和查询，区分首次补索引、重复启动、单条写入、常见词、稀有词、无匹配和空查询。每组预热后至少 30 次，报告中位数、P95、数据库体积和峰值内存。并行观察寄信和收信延迟，避免只测独立 SQL。
+- [ ] **目标设备**（本机回环测试已通过，实体设备/实际局域网 BLOCKED）。按[部署说明](docs/DEPLOYMENT.md)在 Debian 13 单进程裸跑。检查本机首次配置、局域网 HTTP 与受信 HTTPS、错误口令、Host 和 Origin、证书配置失败、重启与恢复。快照排除密钥和证书，损坏快照拒绝恢复，旧队列不得静默转投。
+- [ ] **持续运行**（本机60秒短测 PASS，24小时 NOT RUN）。建议本机替身运行 24 小时，间歇寄信并经历断连、跨日和重启。对账任务、预算、待办、信件与回信数量。记录内存走势和队列恢复时长。同机同配置比较基线，显著退化要复测定位，首次测量不设跨机器的绝对耗时门槛。
 
 ### 6. 真实模型与长期体验
 
@@ -133,7 +134,12 @@ drafts 会调用 browser_config。另用 360×800、390×844 和 1440×900 视�
 
 | 用例编号 | 提交与环境 | 夹具和操作 | 预期与实测 | 状态 | 脱敏证据与复测提交 |
 | --- | --- | --- | --- | --- | --- |
-| M01 | 待填 | 同名笔友隔离 | 待填 | 未执行 | 待填 |
+| M01–M08 | 19c7d45 / Debian13 云开发机 | 合成 A/B，同名及快照 | 8 个新增交叉回归全部通过 | PASS | [逐行脱敏证据](docs/NEXTSTEP_QA.md#2-长期记忆-m01m08) |
+| C01–C10 | 集成测试版本 / 同环境 | 单测、实际 Chromium 158；三视口 | 67后端、八套浏览器、UI红绿 | PASS（离线） | [业务矩阵与截图尺寸证据](docs/C_MATRIX_ACCEPTANCE.md) |
+| 性能及本机部署 | 19c7d45 / 同环境 | 三规模信箱记忆，临时 TLS/备份 | 通过，初次性能基线 | PASS | [精确数据](docs/PERFORMANCE_DEPLOYMENT_QA.md) |
+| 实体目标机、真触屏 | 未连接 | 真实设备/其他局域网节点 | 无法实机取证 | BLOCKED | 浏览器触摸/视口模拟不等于硬件 |
+| 24 小时持续运行 | 本轮轻量验收 | 已做60秒实际回环+可控时钟 | 长跑未执行 | NOT RUN | [短时运行记录](docs/PERFORMANCE_DEPLOYMENT_QA.md#4-持续运行) |
+| 真实模型样本 | 获准端点 | 仅合成资料 | 详见本轮样本分母与失败记录 | 见矩阵 | [真实样本结果](docs/NEXTSTEP_QA.md) |
 
 ## 开发与验收
 
