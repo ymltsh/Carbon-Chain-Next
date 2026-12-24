@@ -20,7 +20,7 @@ from browser_navigation import open_setting
 from browser_ui_redesign import layout_check, check_contrast
 
 async def row_geometry(page,control,compact):
-    row=page.locator(control).locator("xpath=ancestor::*[contains(@class,'ui-config-row')][1]")
+    row=page.locator(control).locator("xpath=ancestor::*[contains(concat(' ',normalize-space(@class),' '),' ui-config-row ')][1]")
     await expect(row).to_be_visible()
     g=await row.evaluate("""e=>{
      const info=e.querySelector('.ui-config-row__info').getBoundingClientRect(),c=e.querySelector('.ui-config-row__control').getBoundingClientRect();
