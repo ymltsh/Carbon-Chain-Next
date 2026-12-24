@@ -136,6 +136,7 @@ async function submit(){
 }
 const failureText:Record<string,string>={
  invalid_decision:'自主判断格式无效，未安排后续操作。', autonomy_changed:'自主设置已变更，旧结果未写入。',
+ autonomy_cancelled:'你取消了计划或关闭了自主模式。原信保留，可手动重试。', plan_coalesced:'积压计划已合并，这封信的计划未继续执行。可手动重试。',
  timeout:'模型请求超时。', connection:'模型连接失败。', credentials:'模型凭据未通过验证。',
  limit:'模型服务限额或限流。', empty:'模型未返回有效正文。', provider:'模型服务失败。',
  interrupted:'生成期间投递中断，无法确定服务商是否已处理。再次尝试可能产生第二次费用。'

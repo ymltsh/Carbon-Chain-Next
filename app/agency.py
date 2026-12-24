@@ -107,7 +107,7 @@ def info(person:int,req:Request):
 
 @router.post("/{person}/settings")
 async def configure(person:int,s:Settings,req:Request):
-    from .post import letters
+    from .post import letters, failed
     now=int(time.time())
     with req.app.state.engine.begin() as db:
         assert_person(db,person)
@@ -128,19 +128,22 @@ async def configure(person:int,s:Settings,req:Request):
         elif s.mode=="off":
             # Never run opted-out plans. Delayed letters are not silently re-sent as basic calls.
             db.execute(plans.update().where(plans.c.person==person,plans.c.state=="pending").values(state="cancelled"))
-            db.execute(letters.update().where(letters.c.person==person,
-                letters.c.status.in_(["waiting_actor","waiting_budget","deferred"])).values(status="no_reply"))
+            cancelled=db.scalars(select(letters.c.id).where(letters.c.person==person,
+                letters.c.status.in_(["waiting_actor","waiting_budget","deferred"]))).all()
+            for ident in cancelled:failed(db,ident,"autonomy_cancelled")
     return {"ok":True}
 
 
 @router.post("/{person}/plans/{pid}/cancel")
 async def cancel(person:int,pid:int,req:Request):
-    from .post import letters
+    from .post import letters, failed
     with req.app.state.engine.begin() as db:
         row=db.execute(select(plans).where(plans.c.id==pid,plans.c.person==person,plans.c.state=="pending")).first()
         if not row:raise HTTPException(409)
         db.execute(plans.update().where(plans.c.id==pid).values(state="cancelled"))
-        if row.letter:db.execute(letters.update().where(letters.c.id==row.letter,letters.c.status=="deferred").values(status="no_reply"))
+        if row.letter and db.scalar(select(letters.c.id).where(letters.c.id==row.letter,
+                letters.c.person==person,letters.c.status=="deferred")):
+            failed(db,row.letter,"autonomy_cancelled")
     return {"ok":True}
 
 
@@ -209,13 +212,25 @@ def prepare_mail(db,row,profile,now):
 
 
 def recover(db,now):
-    from .post import letters
-    if not db.scalar(select(actors.c.person).limit(1)):return
-    db.execute(events.update().where(events.c.state=="running").values(state="interrupted"))
+    from .post import letters, failed
+    # Claims and charges are committed before calling the model. Never reset
+    # them to pending; an interrupted call may already have incurred a cost.
+    running_plans=select(events.c.plan).where(events.c.state=="running",events.c.plan.is_not(None))
+    db.execute(plans.update().where(plans.c.id.in_(running_plans),plans.c.state=="consumed")
+               .values(state="interrupted"))
+    interrupted=db.execute(events.update().where(events.c.state=="running").values(state="interrupted")).rowcount
+    # Also repair old databases where a previous recovery already changed the
+    # event but left the original deferred with no plan. Pending plans survive
+    # pause, budget exhaustion and invalid provider revisions.
+    pending=select(plans.c.id).where(plans.c.letter==letters.c.id,
+        plans.c.person==letters.c.person,plans.c.state=="pending").exists()
+    orphans=db.scalars(select(letters.c.id).where(letters.c.status=="deferred",~pending)).all()
+    for ident in orphans:failed(db,ident,"interrupted")
     # On a new UTC day, or after an explicit increase, release only eligible mail.
     available=select(actors.c.person).where(actors.c.mode=="on",
                 (actors.c.day!=now//DAY)|(actors.c.spent<actors.c.daily_limit))
     db.execute(letters.update().where(letters.c.status=="waiting_budget",letters.c.person.in_(available)).values(status="queued"))
+    return bool(interrupted or orphans)
 
 
 def background(db,now):
@@ -239,11 +254,14 @@ def background(db,now):
             db.execute(plans.update().where(plans.c.person==c["person"],plans.c.state=="pending",
                        plans.c.due<=now).values(state="coalesced"))
             db.execute(plans.update().where(plans.c.id==plan.id).values(state="consumed"))
-            from .post import letters
+            from .post import letters, failed
             superseded=[item.letter for item in overdue[1:] if item.letter and item.letter!=plan.letter]
             if superseded:
-                db.execute(letters.update().where(letters.c.id.in_(superseded),letters.c.status=="deferred")
-                           .values(status="no_reply"))
+                pending=select(plans.c.id).where(plans.c.letter==letters.c.id,
+                    plans.c.person==letters.c.person,plans.c.state=="pending").exists()
+                for ident in db.scalars(select(letters.c.id).where(letters.c.id.in_(superseded),
+                        letters.c.status=="deferred",~pending)).all():
+                    failed(db,ident,"plan_coalesced")
         due=c["next_heartbeat"]
         if due<=now:db.execute(actors.update().where(actors.c.person==c["person"]).values(
                                   next_heartbeat=now+c["heartbeat_hours"]*3600))
@@ -273,8 +291,9 @@ async def finish(engine,delay,w):
         if d is None:
             db.execute(events.update().where(events.c.id==w.event).values(state=error))
             if w.kind=="letter":failed(db,w.letter,error)
-            elif w.letter:db.execute(letters.update().where(letters.c.id==w.letter,letters.c.status=="deferred")
-                                      .values(status="no_reply"))
+            elif w.letter and db.scalar(select(letters.c.id).where(letters.c.id==w.letter,
+                    letters.c.person==w.person,letters.c.status=="deferred")):
+                failed(db,w.letter,error)
             return True
         if d.action=="write":
             reply_to=None

@@ -140,15 +140,21 @@ async def compose(messages, profile, max_tokens=None):
         return body
 
 
+def recover_delivery(db, now):
+    """Repair unfinished work without a model, also on an unconfigured boot."""
+    stale = db.scalars(select(letters.c.id).where(letters.c.status == "generating")).all()
+    for ident in stale:
+        failed(db, ident, "interrupted")
+    autonomous = agency.recover(db, now)
+    return bool(stale or autonomous)
+
+
 async def step(engine, delay):
     # Single worker per database. A surviving claim means we cannot know if a
     # provider answered before a crash. Preserve the original; never auto-resend.
     with engine.begin() as db:
-        stale = db.scalars(select(letters.c.id).where(letters.c.status == "generating")).all()
-        for ident in stale:
-            failed(db, ident, "interrupted")
         now=int(time.time())
-        agency.recover(db,now)
+        stale=recover_delivery(db,now)
         row = db.execute(select(letters).where(letters.c.status == "queued",
             letters.c.due <= now).order_by(letters.c.due, letters.c.id).limit(1)).first()
         if not row:
@@ -186,9 +192,13 @@ async def worker(engine, delay, health=None, gate=None):
     pause = 0.5
     while True:
         await asyncio.sleep(pause)
-        if gate is not None:
-            await gate.wait()
         try:
+            if gate is not None and not gate.is_set():
+                # A provider might have been disabled during a failed commit.
+                # Repair the prior claim even while the worker is gated.
+                with engine.begin() as db:
+                    recover_delivery(db,int(time.time()))
+                await gate.wait()
             await step(engine, delay)
         except SQLAlchemyError:
             # Do not log SQL/parameters, letter bodies, endpoints or provider messages.

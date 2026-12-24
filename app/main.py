@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints, Field, SecretStr, field_validator
 from sqlalchemy import select, func
 from sqlalchemy.dialects.sqlite import insert
-from .post import database, mailbox, worlds, identities, people, letters, failures, worker, compose, failure_category
+from .post import database, mailbox, worlds, identities, people, letters, failures, worker, compose, failure_category, recover_delivery
 from .runtime import local_settings, install_runtime
 from .backup import install_backups
 from .providers import (profiles, providers, bindings, effective, routes, queued_routes, bind, bound,
@@ -120,7 +120,8 @@ def make_app():
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         engine = database(root / "post.db")
         app.state.engine = engine
-        with engine.connect() as db:
+        with engine.begin() as db:
+            recover_delivery(db,int(time.time()))
             app.state.mailbox = db.scalar(select(mailbox.c.identity).where(mailbox.c.slot == 1))
         app.state.health = {"status": "running"}
         app.state.worker = None

@@ -96,7 +96,7 @@ class Autonomy(unittest.TestCase):
         self.send(a,"Fixture 1");m=AsyncMock(return_value=json.dumps(dict(action="wait",plan={"after_seconds":300,"note":"Later"})))
         self.step(m);p=self.info(a)["plans"][0]
         self.post(f"agency/{a}/plans/{p['id']}/cancel")
-        self.assertEqual(self.mail(a)[0]["status"],"no_reply")
+        self.assertEqual((self.mail(a)[0]["status"],self.mail(a)[0]["failure"]),("failed","autonomy_cancelled"))
         self.send(a,"Fixture 2");self.step(m)
         self.assertEqual(self.mail(a)[1]["status"],"waiting_budget")
         self.configure(a,"paused",budget=2);self.send(a,"Fixture 3")
@@ -167,6 +167,144 @@ class Autonomy(unittest.TestCase):
             self.assertIn("known-silence",content);self.assertIn("known-wait",content)
             self.assertIn("known-worldbook",content)
         self.assertIn("authored-in-transit",str(model.await_args.args[0]))
+
+    def test_interrupted_plan_recovers_on_restart_without_provider(self):
+        a,_=self.ids;self.configure(a,budget=4)
+        first=self.send(a,"synthetic delayed")
+        model=AsyncMock(return_value=json.dumps({"action":"wait","plan":{"after_seconds":300,"note":"Later"},
+                                                "diary":"Earlier diary"}))
+        self.step(model)
+        self.clock+=301
+        from app.agency import background
+        with self.app.state.engine.begin() as db:
+            work=background(db,self.clock)
+        self.assertIsNotNone(work);self.assertEqual(work.letter,first)
+        # The claim and its charge survive, but the model outcome is unknown.
+        # Restart using no credential, so no worker can be launched.
+        self.c.__exit__(None,None,None)
+        with patch.dict(os.environ,{"NEXT_API_KEY":""}),patch("app.agency.time.time",return_value=self.clock):
+            with TestClient(make_app(),base_url=ORIGIN,headers={"Origin":ORIGIN}) as c:
+                c.headers["X-Mailbox-ID"]=c.get("/api/catalog").json()["mailbox"]
+                self.assertIsNone(c.app.state.worker)
+                row=c.get(f"/api/letters/{a}").json()[0]
+                self.assertEqual((row["status"],row["failure"]),("failed","interrupted"))
+                self.assertEqual(row["body"],"synthetic delayed")
+                cfg=c.get(f"/api/agency/{a}").json()
+                self.assertEqual(cfg["spent"],2)
+                self.assertEqual(cfg["plans"],[])
+                self.assertEqual(cfg["events"][0]["state"],"interrupted")
+                self.assertEqual(len(cfg["notes"]),1)
+        self.c.__enter__()
+        self.c.headers["X-Mailbox-ID"]=self.c.get("/api/catalog").json()["mailbox"]
+        denied=AsyncMock(side_effect=AssertionError("must not retry"))
+        self.step(denied);self.step(denied);denied.assert_not_awaited()
+        self.assertEqual(len(self.mail(a)),1)
+        self.assertEqual(len(self.info(a)["notes"]),1)
+        self.assertEqual(self.info(a)["spent"],2)
+        # Reauthorizing the refreshed provider is explicit, and another paid
+        # call happens only after the user also confirms rerouting the original.
+        self.configure(a)
+        target=self.info(a)["target"]
+        self.post(f"reroute/{first}",ref=target["ref"],revision=target["revision"])
+        reply=AsyncMock(return_value='{"action":"write","body":"fresh reply"}')
+        self.step(reply);self.step(reply)
+        reply.assert_awaited_once()
+        self.clock+=5
+        self.assertEqual([x["body"] for x in self.mail(a)],["synthetic delayed","fresh reply"])
+        self.assertEqual(self.info(a)["spent"],3)
+
+    def test_failed_plan_and_pause_in_flight_never_become_silence(self):
+        a,_=self.ids;self.configure(a,budget=12)
+        wait=AsyncMock(return_value=json.dumps({"action":"wait","plan":{"after_seconds":300,"note":"Later"}}))
+        self.send(a,"first");self.step(wait)
+        self.clock+=301
+        timeout=AsyncMock(side_effect=TimeoutError())
+        self.step(timeout);self.step(timeout)
+        timeout.assert_awaited_once()
+        self.assertEqual((self.mail(a)[0]["status"],self.mail(a)[0]["failure"]),("failed","timeout"))
+        self.send(a,"second");self.step(wait)
+        self.clock+=301;self.configure(a,"paused",budget=12)
+        self.assertFalse(self.step(timeout));self.assertEqual(len(self.info(a)["plans"]),1)
+        self.configure(a,budget=12)
+        async def pause(*args,**kwargs):
+            self.configure(a,"paused",budget=12)
+            return '{"action":"write","body":"discard me","diary":"not recorded"}'
+        decision=AsyncMock(side_effect=pause)
+        self.step(decision);self.step(decision)
+        decision.assert_awaited_once()
+        rows=self.mail(a)
+        self.assertEqual(len(rows),2)
+        self.assertEqual((rows[1]["status"],rows[1]["failure"]),("failed","autonomy_changed"))
+        self.assertEqual(self.info(a)["notes"],[])
+        self.assertEqual(self.info(a)["plans"],[])
+
+    def test_legacy_orphaned_deferred_is_repaired_and_normal_plan_is_not(self):
+        a,_=self.ids;self.configure(a,budget=12)
+        first=self.send(a,"old interrupted");second=self.send(a,"valid plan")
+        wait=AsyncMock(return_value=json.dumps({"action":"wait","plan":{"after_seconds":300,"note":"Later"}}))
+        self.step(wait);self.step(wait)
+        with self.app.state.engine.begin() as db:
+            db.execute(plans.update().where(plans.c.letter==first).values(state="consumed"))
+        # Prior releases could already mark the event interrupted, leaving a
+        # dangling deferred row. Recover it even without any running event.
+        self.step(wait);self.step(wait)
+        rows=self.mail(a)
+        self.assertEqual((rows[0]["status"],rows[0]["failure"]),("failed","interrupted"))
+        self.assertEqual(rows[1]["status"],"deferred")
+        self.assertEqual(len(self.info(a)["plans"]),1)
+        self.clock+=301
+        ok=AsyncMock(return_value='{"action":"write","body":"normal answer","diary":"once"}')
+        self.step(ok);self.step(ok)
+        self.clock+=5
+        self.assertEqual(self.mail(a)[1]["status"],"answered")
+        self.assertEqual(self.mail(a)[-1]["reply_to"],second)
+        self.assertEqual(len(self.info(a)["notes"]),1)
+        ok.assert_awaited_once()
+
+    def test_plan_result_transaction_rolls_back_without_second_charge(self):
+        a,_=self.ids;self.configure(a,budget=8)
+        first=self.send(a,"original");wait=AsyncMock(return_value=json.dumps(
+            {"action":"wait","plan":{"after_seconds":300,"note":"Later"}}))
+        self.step(wait);self.clock+=301
+        from sqlalchemy import event
+        from sqlalchemy.exc import OperationalError
+        def fail_note(conn,cursor,statement,params,ctx,many):
+            if statement.startswith("INSERT INTO actor_notes"):
+                raise OperationalError("synthetic commit error",{},Exception())
+        engine=self.app.state.engine
+        event.listen(engine,"before_cursor_execute",fail_note)
+        reply=AsyncMock(return_value='{"action":"write","body":"uncommitted","diary":"uncommitted"}')
+        try:
+            with self.assertRaises(OperationalError):self.step(reply)
+        finally:
+            event.remove(engine,"before_cursor_execute",fail_note)
+        self.assertEqual(self.mail(a)[0]["status"],"deferred")
+        self.step(reply);self.step(reply);reply.assert_awaited_once()
+        self.assertEqual(len(self.mail(a)),1)
+        self.assertEqual((self.mail(a)[0]["status"],self.mail(a)[0]["failure"]),("failed","interrupted"))
+        info=self.info(a)
+        self.assertEqual(info["spent"],2);self.assertEqual(info["plans"],[]);self.assertEqual(info["notes"],[])
+        self.assertEqual(info["events"][0]["state"],"interrupted")
+
+    def test_turn_off_and_coalesced_plans_report_explicit_outcomes(self):
+        a,_=self.ids;self.configure(a,budget=12)
+        wait=AsyncMock(return_value=json.dumps({"action":"wait","plan":{"after_seconds":300,"note":"Later"}}))
+        self.send(a,"first");self.step(wait)
+        self.clock+=1;self.send(a,"second");self.step(wait)
+        self.clock+=301
+        reply=AsyncMock(return_value='{"action":"write","body":"one reply"}')
+        self.step(reply)
+        self.assertEqual((self.mail(a)[0]["status"],self.mail(a)[0]["failure"]),("failed","plan_coalesced"))
+        self.clock+=5;self.assertEqual(self.mail(a)[1]["status"],"answered")
+        self.send(a,"third");self.step(wait)
+        self.configure(a,"paused",budget=12)
+        self.send(a,"fourth");self.step(wait)
+        self.configure(a,"off",budget=12)
+        rows=self.mail(a)
+        for row in (r for r in rows if r["body"] in ("third","fourth")):
+            self.assertEqual((row["status"],row["failure"]),("failed","autonomy_cancelled"))
+        self.assertEqual(self.info(a)["plans"],[])
+        self.clock+=300;self.step(reply);reply.assert_awaited_once()
 
     def test_pause_while_running_drops_result(self):
         a,_=self.ids;self.configure(a)
