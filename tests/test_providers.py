@@ -21,6 +21,10 @@ class ProviderRoutes(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.env=patch.dict(os.environ,{"NEXT_DATA":self.tmp.name,"NEXT_DELAY":"86400"},clear=True)
         self.env.start();self.addCleanup(self.env.stop)
+        # The tests drive the real delivery step explicitly; the background
+        # task must never race that step or make an unpatched request.
+        async def idle(*args):await asyncio.Event().wait()
+        muted=patch("app.main.worker",idle);muted.start();self.addCleanup(muted.stop)
         self.app=make_app()
         self.client=TestClient(self.app,base_url=ORIGIN,headers={"Origin":ORIGIN})
         self.client.__enter__();self.addCleanup(self.client.__exit__,None,None,None)
