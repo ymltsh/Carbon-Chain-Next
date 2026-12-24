@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import {computed, onUnmounted, ref, watch} from 'vue'
-import {VCard,VBtn,VChip,VAlert} from 'vuetify/components'
-import {Activity, CalendarClock, Database, FileText, RefreshCw, ShieldCheck, SlidersHorizontal} from 'lucide-vue-next'
+import {VBtn,VAlert} from 'vuetify/components'
+import SectionPanel from './ui/SectionPanel.vue'
+import SectionTabs from './ui/SectionTabs.vue'
+import ConfigRow from './ui/ConfigRow.vue'
+import ActionBar from './ui/ActionBar.vue'
+import StatusBadge from './ui/StatusBadge.vue'
+import {Activity, CalendarClock, Database, FileText, RefreshCw, SlidersHorizontal} from 'lucide-vue-next'
 
 type Mode='off'|'on'|'paused'
 interface Target{ref:string;revision:string;name:string;model:string;base_url:string;configured:boolean}
@@ -19,7 +24,8 @@ const state=ref<Settings>(),mode=ref<Mode>('off'),limit=ref(1),hours=ref(24)
 const busy=ref(false),notice=ref(''),failed=ref(false)
 const area=ref<'settings'|'debug'>('settings')
 const diagnostic=ref<'plans'|'memory'|'diary'|'events'>('plans')
-const diagnosticItems=[{id:'plans',name:'计划',icon:CalendarClock},{id:'memory',name:'记忆',icon:Database},{id:'diary',name:'日记与状态',icon:FileText},{id:'events',name:'执行记录',icon:Activity}] as const
+const areas=[{value:'settings',label:'活动设置',icon:SlidersHorizontal},{value:'debug',label:'角色调试',icon:Activity}] as const
+const diagnosticItems=[{value:'plans',label:'计划',icon:CalendarClock},{value:'memory',label:'记忆',icon:Database},{value:'diary',label:'日记与状态',icon:FileText},{value:'events',label:'执行记录',icon:Activity}] as const
 const memories=computed(()=>state.value?.notes.filter(n=>n.kind!=='diary'&&n.kind!=='state')??[])
 const diary=computed(()=>state.value?.notes.filter(n=>n.kind==='diary'||n.kind==='state')??[])
 let epoch=0
@@ -89,48 +95,40 @@ onUnmounted(()=>{++epoch})
 </script>
 <template>
 <section class="agency-panel" aria-label="自主笔友设置">
- <header class="role-header">
-  <div><h2>{{name}} 的活动</h2><p class="muted">配置调用预算，查看角色记录。</p></div>
-  <VBtn variant="outlined" v-if="!busy" type="button" @click="refresh"><RefreshCw :size="16"/>刷新状态</VBtn>
- </header>
- <template v-if="state">
-  <VCard class="agency-summary" tag="section" border flat aria-label="自主活动摘要">
+ <SectionPanel :title="name+' 的活动'" description="配置调用预算，查看角色记录。" compact>
+  <template #actions><VBtn variant="outlined" v-if="!busy" type="button" @click="refresh"><RefreshCw :size="16"/>刷新状态</VBtn></template>
+  <div v-if="state" class="agency-summary" aria-label="自主活动摘要">
    <div><span class="muted">当前模式</span><strong>当前：{{modeText[state.mode]}}</strong></div>
    <div><span class="muted">今日自主调用（UTC）</span><strong>{{state.spent}} / {{state.daily_limit}}</strong></div>
    <div><span class="muted">下次心跳</span><strong>{{date(state.next_heartbeat)}}</strong></div>
-  </VCard>
+  </div>
+ </SectionPanel>
+ <template v-if="state">
   <VAlert v-if="state.mode==='on'&&!state.eligible" type="warning" variant="tonal" role="alert">目前没有可用模型连接。</VAlert>
   <VAlert v-if="state.needs_rebind" type="warning" variant="tonal" role="alert">原授权的模型连接已经变化，新的自主请求未获授权。请核对下方目标，重新确认后才能启用。</VAlert>
-  <nav class="role-tabs" aria-label="自主笔友工作区">
-   <VBtn type="button" :variant="area==='settings'?'tonal':'text'" :color="area==='settings'?'primary':undefined" :aria-pressed="area==='settings'" @click="area='settings'"><SlidersHorizontal :size="18"/>活动设置</VBtn>
-   <VBtn type="button" :variant="area==='debug'?'tonal':'text'" :color="area==='debug'?'primary':undefined" :aria-pressed="area==='debug'" @click="area='debug'"><Activity :size="18"/>角色调试</VBtn>
-  </nav>
-  <div v-if="area==='settings'" class="agency-settings">
-   <VCard tag="form" class="workspace-card settings-card" border flat @submit.prevent="save">
-    <h2>活动设置</h2><p class="muted">自主来信由角色的时间、来信和计划触发。角色可以选择等待或不回复。</p>
-    <fieldset :disabled="busy">
-     <label>活动模式<select v-model="mode"><option value="off">关闭自主活动</option><option value="paused">暂停</option><option value="on">启用自主活动</option></select></label>
-     <small>关闭自主活动保留普通回信；暂停则保留新的去信，但暂不生成回信。关闭自主活动会取消自主计划，已被自主模式暂缓的去信不会自动重投。已写成的来信不受影响。</small>
-     <div class="number-fields">
-      <label>每日自主调用上限（UTC）<input v-model.number="limit" type="number" min="1" max="24" step="1" required/></label>
-      <label>心跳间隔（小时）<input v-model.number="hours" type="number" min="1" max="168" step="1" required/></label>
-     </div>
-     <small>达到上限后不会继续自主调用，含自主模式下处理来信的判断；关闭自主活动后，普通回信不受此上限约束。</small>
-     <div class="save-row"><VBtn color="primary" variant="flat" type="submit" :disabled="!canSave">保存活动设置</VBtn></div>
-    </fieldset>
-   </VCard>
-   <VCard tag="section" class="workspace-card settings-card target-card" border flat>
-    <div class="card-heading"><ShieldCheck :size="18"/><h2>投递与授权</h2></div>
-    <template v-if="state.target?.configured"><small>当前可用目标</small><strong>{{state.target.name}} · {{state.target.model}}</strong><p class="muted">{{state.target.base_url}}</p></template>
-    <p v-else class="muted">尚无可用目标，请先在模型配置里为此笔友选择连接。</p>
-    <p class="hint">启用自主活动时需确认当前模型连接。模型可能接收已授权的近期历史及角色状态；连接变更后将重新确认。</p>
-   </VCard>
-  </div>
-  <VCard v-else tag="section" class="workspace-card diagnostics" border flat aria-label="角色调试">
-   <header><h2>角色调试</h2><p class="muted">查看内部状态不会自动调用模型。听说和推测属于角色视角，不等于事实。</p></header>
-   <nav class="diagnostic-nav" aria-label="调试分类">
-    <VBtn v-for="item in diagnosticItems" :key="item.id" type="button" :variant="diagnostic===item.id?'tonal':'text'" :color="diagnostic===item.id?'primary':undefined" :aria-pressed="diagnostic===item.id" @click="diagnostic=item.id"><component :is="item.icon" :size="18"/>{{item.name}}</VBtn>
-   </nav>
+  <SectionTabs :model-value="area" :items="areas" label="自主笔友工作区" @update:model-value="area=$event as typeof area"/>
+  <template v-if="area==='settings'">
+   <SectionPanel title="活动设置" description="自主来信由角色的时间、来信和计划触发。角色可以选择等待或不回复。" compact>
+    <form @submit.prevent="save">
+     <fieldset :disabled="busy">
+      <ConfigRow label="活动模式" control-id="agency-mode" hint="关闭自主活动保留普通回信；暂停则保留新的去信，但暂不生成回信。关闭自主活动会取消自主计划，已被自主模式暂缓的去信不会自动重投。已写成的来信不受影响。">
+       <select id="agency-mode" v-model="mode"><option value="off">关闭自主活动</option><option value="paused">暂停</option><option value="on">启用自主活动</option></select>
+      </ConfigRow>
+      <ConfigRow label="每日自主调用上限（UTC）" control-id="agency-limit" hint="达到上限后不会继续自主调用，含自主模式下处理来信的判断；关闭自主活动后，普通回信不受此上限约束。">
+       <input id="agency-limit" v-model.number="limit" type="number" min="1" max="24" step="1" required/>
+      </ConfigRow>
+      <ConfigRow label="心跳间隔（小时）" control-id="agency-hours"><input id="agency-hours" v-model.number="hours" type="number" min="1" max="168" step="1" required/></ConfigRow>
+      <ActionBar><VBtn color="primary" variant="flat" type="submit" :disabled="!canSave">保存活动设置</VBtn></ActionBar>
+     </fieldset>
+    </form>
+   </SectionPanel>
+   <SectionPanel title="投递与授权" description="启用自主活动时需确认当前模型连接。模型可能接收已授权的近期历史及角色状态；连接变更后将重新确认。" compact>
+    <ConfigRow v-if="state.target?.configured" label="当前可用目标" :hint="state.target.base_url" wide><strong class="agency-target">{{state.target.name}} · {{state.target.model}}</strong></ConfigRow>
+    <ConfigRow v-else label="尚无可用目标" hint="请先在模型配置里为此笔友选择连接。"><StatusBadge>未配置</StatusBadge></ConfigRow>
+   </SectionPanel>
+  </template>
+  <SectionPanel v-else title="角色调试" description="查看内部状态不会自动调用模型。听说和推测属于角色视角，不等于事实。" aria-label="角色调试">
+   <SectionTabs :model-value="diagnostic" :items="diagnosticItems" label="调试分类" @update:model-value="diagnostic=$event as typeof diagnostic"/>
    <section v-if="diagnostic==='plans'" aria-label="未来计划" class="diagnostic-content">
     <h3>未来计划</h3>
     <p v-if="!state.plans.length" class="empty-record">当前没有计划。</p>
@@ -143,7 +141,7 @@ onUnmounted(()=>{++epoch})
     <h3>{{diagnostic==='memory'?'记忆':'日记与状态'}}</h3>
     <p v-if="!(diagnostic==='memory'?memories:diary).length" class="empty-record">尚无记录。</p>
     <div v-for="n in diagnostic==='memory'?memories:diary" :key="n.id" class="entry">
-     <div class="entry-head"><VChip color="primary" variant="tonal" size="small" class="note-kind">{{noteText[n.kind]||n.kind}}</VChip><small>#{{n.id}} · {{date(n.created)}}</small></div>
+     <div class="entry-head"><StatusBadge>{{noteText[n.kind]||n.kind}}</StatusBadge><small>#{{n.id}} · {{date(n.created)}}</small></div>
      <p>{{n.text}}</p>
      <small>事件 {{n.event??'—'}} · 信件 {{n.letter??'—'}} · 来源 {{sources(n.sources)}}</small>
     </div>
@@ -160,45 +158,21 @@ onUnmounted(()=>{++epoch})
      </div>
     </section>
    </section>
-  </VCard>
+  </SectionPanel>
  </template>
- <p :role="failed?'alert':'status'" aria-live="polite" :class="{ 'banner danger':failed, 'status-message':!failed&&(busy||notice) }">{{busy?'读取或保存中……':notice}}</p>
+ <p :role="failed?'alert':'status'" aria-live="polite" :class="{ 'banner danger':failed, 'banner':!failed&&(busy||notice) }">{{busy?'读取或保存中……':notice}}</p>
 </section>
 </template>
 <style scoped>
-.agency-panel{max-width:100%;min-width:0;overflow-wrap:anywhere;display:grid;gap:16px}
-.role-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
-.role-header p{margin-top:4px}
-.agency-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--radius-card,12px);background:var(--surface)}
-.agency-summary>div:not(.v-card__underlay){display:flex;flex-direction:column;padding:16px;gap:4px;min-width:0}
-.agency-summary>div:not(.v-card__underlay)+div:not(.v-card__underlay){border-left:1px solid var(--line-soft)}
-.agency-summary strong{font-size:14px}
-.role-tabs,.diagnostic-nav{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
-.role-tabs{border-bottom:1px solid var(--line-soft);padding-bottom:8px}
-.role-tabs button,.diagnostic-nav button{border-color:transparent;justify-content:flex-start;text-align:left}
-.role-tabs button[aria-pressed=true],.diagnostic-nav button[aria-pressed=true]{color:var(--selected-ink)}
-.agency-settings{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
-.settings-card,.diagnostics{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card,12px);padding:24px;min-width:0;margin-bottom:0}
-.settings-card h2,.diagnostics h2{font-size:16px;margin-bottom:4px}
-.settings-card fieldset{padding:0;margin:16px 0 0;border:0;min-width:0;max-width:640px}
-.settings-card label{display:grid;gap:8px;margin:16px 0;font-weight:500;min-width:0}
-.settings-card select,.settings-card input{width:100%;display:block}
-.number-fields{display:grid;grid-template-columns:1fr;gap:0;margin-top:8px}
-.save-row{display:flex;justify-content:flex-end;border-top:1px solid var(--line-soft);padding-top:16px;margin-top:20px}
-.card-heading,.entry-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.target-card>*+*{margin-top:12px}
-.target-card>strong{display:block}
-.diagnostics header{margin-bottom:16px}
-.diagnostic-nav{padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
-.diagnostic-content{padding-top:16px;min-width:0}
+.agency-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;border-top:1px solid var(--line-soft)}
+.agency-summary>div{display:grid;padding:12px 16px;gap:4px;min-width:0;align-content:start}
+.agency-summary>div+div{border-left:1px solid var(--line-soft)}
+.agency-summary strong,.agency-target{font-size:14px;overflow-wrap:anywhere;min-width:0}
 .diagnostic-content section+section{margin-top:16px}
-.empty-record{padding:20px 0;color:var(--muted)}
+.empty-record{padding:16px 0;color:var(--muted)}
 .entry{border-bottom:1px solid var(--line-soft);padding:16px 0;min-width:0}
 .entry:last-child{border-bottom:0}
 .entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
-.note-kind{font-size:12px}
-.status-message{color:var(--muted);border:1px solid var(--line);border-radius:var(--radius-control,8px);padding:12px;background:var(--surface)}
-.agency-panel :deep(.v-btn){max-width:100%;text-transform:none;letter-spacing:normal}.agency-panel :deep(.v-btn__content){gap:8px;white-space:normal;overflow-wrap:anywhere;min-width:0}
-@media(max-width:1000px){.agency-settings{grid-template-columns:1fr}}
-@media(max-width:580px){.agency-summary{grid-template-columns:1fr 1fr}.agency-summary>div:not(.v-card__underlay){padding:12px}.agency-summary>div:first-of-type{grid-column:1/-1}.agency-summary>div:not(.v-card__underlay)+div:not(.v-card__underlay){border-left:0;border-top:1px solid var(--line-soft)}.agency-summary>div:last-of-type{border-left:1px solid var(--line-soft)}.number-fields{grid-template-columns:1fr;gap:0}.settings-card,.diagnostics{padding:16px}.role-tabs button{width:100%}}
+.entry-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:580px){.agency-summary{grid-template-columns:1fr 1fr}.agency-summary>div{padding:12px}.agency-summary>div:first-child{grid-column:1/-1}.agency-summary>div+div{border-left:0;border-top:1px solid var(--line-soft)}.agency-summary>div:last-child{border-left:1px solid var(--line-soft)}}
 </style>

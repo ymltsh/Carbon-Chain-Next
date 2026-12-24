@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import {computed, nextTick, onUnmounted, ref, watch} from 'vue'
 import {ArrowRight, Globe2, Mail, Pencil, Plus, UserRound, Users} from 'lucide-vue-next'
-import {VCard,VBtn,VList,VChip,VAlert} from 'vuetify/components'
+import {VBtn,VList,VListItem,VAlert} from 'vuetify/components'
+import PageTitle from './ui/PageTitle.vue'
+import ListDetail from './ui/ListDetail.vue'
+import ConfigRow from './ui/ConfigRow.vue'
+import ActionBar from './ui/ActionBar.vue'
+import StatusBadge from './ui/StatusBadge.vue'
+import EmptyState from './ui/EmptyState.vue'
 import type {World, Person} from './useMailbox'
 
 const props=withDefaults(defineProps<{
@@ -102,113 +108,85 @@ onUnmounted(()=>{++epoch})
 
 <template>
 <section class="world-people" aria-label="世界与笔友">
- <header class="workspace-title"><h1>世界与笔友</h1><p>管理世界语言、背景和角色设定。已有通信记录不会因修改设定而改变。</p></header>
- <div class="directory-workspace">
-  <VCard tag="aside" class="workspace-card directory" border flat aria-label="选择世界与笔友">
-   <div class="directory-head"><div class="directory-title"><Globe2 :size="18"/><h2>世界</h2></div><VBtn v-if="current" type="button" icon variant="text" class="icon-button" aria-label="新建世界" title="新建世界" :disabled="locked||busy" @click="begin('新建世界')"><Plus :size="18"/></VBtn></div>
+ <PageTitle title="世界与笔友" description="管理世界语言、背景和角色设定。已有通信记录不会因修改设定而改变。"/>
+ <ListDetail class="directory-workspace" list-label="选择世界与笔友" detail-label="角色设定">
+  <template #list>
+   <div class="directory-heading"><h2>世界</h2><VBtn v-if="current" type="button" variant="text" class="icon-button" aria-label="新建世界" title="新建世界" :disabled="locked||busy" @click="begin('新建世界')"><Plus :size="18"/></VBtn></div>
    <label>当前世界<select aria-label="工作区世界" :value="world" :disabled="locked||busy" @change="selectWorld(Number(($event.target as HTMLSelectElement).value))">
     <option value="0" disabled>请选择世界</option>
     <option v-for="item in worlds" :key="item.id" :value="item.id">{{item.name}}</option>
    </select></label>
    <p v-if="!worlds.length" class="muted">尚无世界，可创建第一个世界。</p>
-   <div class="directory-head contacts-head"><div class="directory-title"><Users :size="18"/><h2>笔友</h2><small>{{people.length}}</small></div><VBtn v-if="selected" type="button" icon variant="text" class="icon-button" title="添加笔友" aria-label="添加笔友" :disabled="!current||locked||busy" @click="begin('添加笔友')"><Plus :size="18"/></VBtn></div>
-   <VList v-if="people.length" class="contact-list" density="comfortable" bg-color="transparent" role="group" aria-label="当前世界笔友">
-    <VBtn v-for="p in people" :key="p.id" type="button" variant="text" block class="contact-row" :aria-label="p.name" :aria-current="p.id===selected?.id?'true':undefined" :disabled="locked||busy" @click="selectPerson(p.id)">
-     <UserRound :size="18"/><span>{{p.name}}</span><ArrowRight v-if="p.id===selected?.id" :size="16"/>
-    </VBtn>
+   <div class="directory-heading contacts-head"><h2>笔友 <small>{{people.length}}</small></h2><VBtn v-if="selected" type="button" variant="text" class="icon-button" title="添加笔友" aria-label="添加笔友" :disabled="!current||locked||busy" @click="begin('添加笔友')"><Plus :size="18"/></VBtn></div>
+   <VList v-if="people.length" class="contact-list" density="compact" bg-color="transparent" role="group" aria-label="当前世界笔友">
+    <VListItem v-for="p in people" :key="p.id" tag="button" type="button" class="contact-row" :aria-label="p.name" :aria-current="p.id===selected?.id?'true':undefined" :active="p.id===selected?.id" :disabled="locked||busy" @click="selectPerson(p.id)">
+     <template #prepend><UserRound :size="18"/></template><span>{{p.name}}</span><template #append><ArrowRight v-if="p.id===selected?.id" :size="16"/></template>
+    </VListItem>
    </VList>
    <p v-else class="muted">{{current?'这个世界还没有笔友。':'请先选择一个世界。'}}</p>
-  </VCard>
-  <div class="directory-main">
-   <VCard v-if="mode" tag="form" class="workspace-card detail-form" border flat @submit.prevent="submit">
-    <header class="detail-header">
-     <div><h2>{{mode}}</h2><p class="muted" v-if="!worldForm">关联世界：{{current?.name}}</p><p class="muted" v-else>{{editingExisting?'编辑当前世界。':'创建一个独立世界。'}}</p></div>
-    </header>
+  </template>
+  <template #detail>
+   <form v-if="mode" class="detail-form" @submit.prevent="submit">
+    <ActionBar align="between"><div><h2>{{mode}}</h2><p class="muted" v-if="!worldForm">关联世界：{{current?.name}}</p><p class="muted" v-else>{{editingExisting?'编辑当前世界。':'创建一个独立世界。'}}</p></div></ActionBar>
     <fieldset :disabled="locked||busy" class="form-fields">
-     <label>名称<input ref="formName" v-model.trim="name" required maxlength="80" autocomplete="off"/></label>
-     <div v-if="worldForm" class="field-grid">
-      <label>世界内语言<input v-model.trim="language" required maxlength="80"/></label>
-      <label>实际书写语言<input v-model.trim="render" required maxlength="80"/></label>
-     </div>
-     <label>{{worldForm?'世界背景':'人物设定'}}<textarea v-model.trim="notes" required :maxlength="worldForm?12000:24000" rows="7"/></label>
-     <label v-if="worldForm">我在此世界的公开身份（可选）<textarea v-model="identity" maxlength="12000" rows="3"/></label>
+     <ConfigRow label="名称" control-id="directory-name"><input id="directory-name" ref="formName" v-model.trim="name" required maxlength="80" autocomplete="off"/></ConfigRow>
+     <template v-if="worldForm">
+      <ConfigRow label="世界内语言" control-id="directory-language"><input id="directory-language" v-model.trim="language" required maxlength="80"/></ConfigRow>
+      <ConfigRow label="实际书写语言" control-id="directory-render"><input id="directory-render" v-model.trim="render" required maxlength="80"/></ConfigRow>
+     </template>
+     <ConfigRow :label="worldForm?'世界背景':'人物设定'" control-id="directory-notes" stack><textarea id="directory-notes" v-model.trim="notes" required :maxlength="worldForm?12000:24000" rows="7"/></ConfigRow>
+     <ConfigRow v-if="worldForm" label="我在此世界的公开身份（可选）" control-id="directory-identity" stack><textarea id="directory-identity" v-model="identity" maxlength="12000" rows="3"/></ConfigRow>
     </fieldset>
-    <p v-if="editingExisting" class="hint">修改将用于尚未开始生成的回信。已寄原文与已生成回信保持不变。</p>
-    <VAlert v-if="failed" type="error" variant="tonal" role="alert" class="form-error">{{notice}} 请取消并重新打开设置，或先核对列表再重试。</VAlert>
-    <div class="workspace-actions form-actions"><VBtn type="button" variant="outlined" :disabled="busy" @click="cancel">取消</VBtn><VBtn color="primary" variant="flat" type="submit" :disabled="!canSave">{{busy?'保存中…':'保存'}}</VBtn></div>
-   </VCard>
+    <p v-if="editingExisting" class="hint edit-hint">修改将用于尚未开始生成的回信。已寄原文与已生成回信保持不变。</p>
+    <VAlert v-if="failed" type="error" variant="tonal" role="alert" class="edit-hint">{{notice}} 请取消并重新打开设置，或先核对列表再重试。</VAlert>
+    <ActionBar><VBtn type="button" variant="outlined" :disabled="busy" @click="cancel">取消</VBtn><VBtn color="primary" variant="flat" type="submit" :disabled="!canSave">{{busy?'保存中…':'保存'}}</VBtn></ActionBar>
+   </form>
    <template v-else-if="current">
-    <VCard tag="section" class="workspace-card world-detail" border flat>
-     <header class="detail-header">
-      <div><small class="detail-label">世界设定</small><h2 ref="detailHeading" tabindex="-1">{{current.name}}</h2></div>
-      <VBtn type="button" variant="outlined" :disabled="locked" @click="begin('编辑世界')"><Pencil :size="16"/>编辑世界</VBtn>
-     </header>
-     <dl class="metadata">
-      <div><dt>世界内语言</dt><dd>{{current.language}}</dd></div>
-      <div><dt>实际书写语言</dt><dd>{{current.render}}</dd></div>
-     </dl>
-     <div class="detail-text"><h3>世界背景</h3><p>{{current.lore}}</p></div>
-     <div class="detail-text"><h3>公开身份</h3><p v-if="current.identity">{{current.identity}}</p><p v-else class="muted">未设置公开身份。</p></div>
-    </VCard>
-    <VCard v-if="selected" tag="section" class="workspace-card person-detail" border flat>
-     <header class="detail-header"><div><small class="detail-label">笔友设定</small><h2>{{selected.name}}</h2></div><VBtn type="button" variant="outlined" :disabled="locked" @click="begin('编辑笔友')"><Pencil :size="16"/>编辑笔友</VBtn></header>
-     <div class="detail-text"><h3>人物设定</h3><p>{{selected.persona}}</p></div>
-     <div class="detail-actions"><VChip :color="selected.configured?'success':undefined" variant="tonal" size="small">{{selected.configured?'投递模型已配置':'尚未配置投递模型'}}</VChip><VBtn color="primary" variant="flat" type="button" :disabled="locked" @click="emit('openMailbox',selected.id)"><Mail :size="18"/>打开此笔友信箱</VBtn></div>
-    </VCard>
-    <VCard v-else tag="section" class="workspace-card no-contact" border flat>
-     <div><h2>{{people.length?'选择笔友':'添加第一位笔友'}}</h2><p class="muted">{{people.length?'从左侧列表选择笔友以查看其设定。':'创建角色设定后，即可进入其信箱开始通信。'}}</p></div>
-     <VBtn type="button" color="primary" variant="flat" :disabled="locked" @click="begin('添加笔友')"><Plus :size="16"/>添加笔友</VBtn>
-    </VCard>
-    <VCard tag="section" class="workspace-card resource-link" border flat>
-     <div><h2>导入角色设定</h2><p class="muted">通过创作资源导入角色卡，或管理已选笔友的世界书与预设。</p></div><VBtn type="button" variant="outlined" :disabled="locked" @click="emit('creative')">创作资源 <ArrowRight :size="16"/></VBtn>
-    </VCard>
+    <section class="world-detail directory-detail">
+     <ActionBar align="between"><div><small>世界设定</small><h2 ref="detailHeading" tabindex="-1">{{current.name}}</h2></div><VBtn type="button" variant="outlined" :disabled="locked" @click="begin('编辑世界')"><Pencil :size="16"/>编辑世界</VBtn></ActionBar>
+     <ConfigRow label="世界内语言"><span class="directory-value">{{current.language}}</span></ConfigRow>
+     <ConfigRow label="实际书写语言"><span class="directory-value">{{current.render}}</span></ConfigRow>
+     <ConfigRow label="世界背景" stack><p class="detail-text">{{current.lore}}</p></ConfigRow>
+     <ConfigRow label="公开身份" stack><p v-if="current.identity" class="detail-text">{{current.identity}}</p><p v-else class="muted">未设置公开身份。</p></ConfigRow>
+    </section>
+    <section v-if="selected" class="person-detail directory-detail">
+     <ActionBar align="between"><div><small>笔友设定</small><h2>{{selected.name}}</h2></div><VBtn type="button" variant="outlined" :disabled="locked" @click="begin('编辑笔友')"><Pencil :size="16"/>编辑笔友</VBtn></ActionBar>
+     <ConfigRow label="人物设定" stack><p class="detail-text">{{selected.persona}}</p></ConfigRow>
+     <ActionBar align="between"><StatusBadge :tone="selected.configured?'success':'neutral'">{{selected.configured?'投递模型已配置':'尚未配置投递模型'}}</StatusBadge><VBtn color="primary" variant="flat" type="button" :disabled="locked" @click="emit('openMailbox',selected.id)"><Mail :size="18"/>打开此笔友信箱</VBtn></ActionBar>
+    </section>
+    <section v-else class="no-contact directory-detail">
+     <EmptyState :title="people.length?'选择笔友':'添加第一位笔友'" :description="people.length?'从列表选择笔友以查看其设定。':'创建角色设定后，即可进入其信箱开始通信。'" :icon="Users">
+      <VBtn type="button" color="primary" variant="flat" :disabled="locked" @click="begin('添加笔友')"><Plus :size="16"/>添加笔友</VBtn>
+     </EmptyState>
+    </section>
+    <section class="resource-link directory-detail">
+     <ConfigRow label="导入角色设定" hint="通过创作资源导入角色卡，或管理已选笔友的世界书与预设。"><VBtn type="button" variant="outlined" :disabled="locked" @click="emit('creative')">创作资源 <ArrowRight :size="16"/></VBtn></ConfigRow>
+    </section>
    </template>
-   <VCard v-else tag="section" class="workspace-card simple-empty world-empty" border flat>
-    <Globe2 :size="32" :stroke-width="1.5"/><h2 ref="detailHeading" tabindex="-1">{{worlds.length?'选择一个世界':'创建第一个世界'}}</h2>
-    <p class="muted">{{worlds.length?'请在左侧选择现有世界，或创建新世界。':'世界设定为其中的笔友提供语言和故事背景。'}}</p>
-    <VBtn color="primary" variant="flat" type="button" :disabled="locked" @click="begin('新建世界')"><Plus :size="16"/>新建世界</VBtn>
-   </VCard>
-   <VAlert v-if="notice&&!failed" type="success" variant="tonal" role="status">{{notice}}</VAlert>
-  </div>
- </div>
+   <div v-else ref="detailHeading" tabindex="-1">
+    <EmptyState :title="worlds.length?'选择一个世界':'创建第一个世界'" :description="worlds.length?'请选择现有世界，或创建新世界。':'世界设定为其中的笔友提供语言和故事背景。'" :icon="Globe2">
+     <VBtn color="primary" variant="flat" type="button" :disabled="locked" @click="begin('新建世界')"><Plus :size="16"/>新建世界</VBtn>
+    </EmptyState>
+   </div>
+   <VAlert v-if="notice&&!failed" type="success" variant="tonal" role="status" class="edit-hint">{{notice}}</VAlert>
+  </template>
+ </ListDetail>
 </section>
 </template>
 
 <style scoped>
-.world-people{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.directory-workspace{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:24px;align-items:start}
-.directory,.directory-main{min-width:0}
-.world-people .workspace-card{padding:24px;border-radius:var(--radius-card,12px);min-width:0}.world-people .directory{padding:16px}
-.directory-head,.directory-title,.detail-header,.resource-link,.no-contact,.detail-actions{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
-.directory-title{justify-content:flex-start;min-width:0}
-.directory-title svg{color:var(--muted);flex:none}
-.directory-title h2,.resource-link h2,.no-contact h2{font-size:16px}
-.contacts-head{padding-top:12px;margin-top:16px;border-top:1px solid var(--line-soft)}
-.contact-list{display:grid;gap:4px;max-height:56dvh;overflow:auto;margin-top:8px;padding:4px}
-.contact-row{display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;border-color:transparent;background:transparent;width:100%}
-.contact-row span{flex:1;min-width:0;overflow-wrap:anywhere}.contact-row :deep(.v-btn__content){width:100%;min-width:0;display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;white-space:normal}.contact-row{height:auto!important;min-height:44px;line-height:1.4;padding:8px 12px}
-.contact-row[aria-current=true]{background:var(--selected);color:var(--selected-ink);border-left:3px solid var(--primary)}
-.contact-row svg{flex:none}
-.detail-header{align-items:flex-start;border-bottom:1px solid var(--line-soft);padding-bottom:12px}
-.detail-header>div{min-width:0;flex:1 1 160px}
-.detail-header p{margin:4px 0 0}
-.detail-header button{margin-left:auto}
-.detail-label{display:block;margin-bottom:4px}
-.metadata{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:16px 0;border-bottom:1px solid var(--line-soft)}
-.metadata dt{color:var(--muted);font-size:13px}
-.metadata dd{margin:4px 0 0;font-weight:500}
-.detail-text{padding-top:16px}
-.detail-text h3{font-size:14px}
-.detail-text p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto}
-.detail-text+.detail-text{border-top:1px solid var(--line-soft);margin-top:12px}
-.detail-actions{border-top:1px solid var(--line-soft);padding-top:12px;margin-top:16px}
-.resource-link>div,.no-contact>div{min-width:0;flex:1 1 160px}
-.detail-form{max-width:688px}.form-fields{display:grid;gap:16px;margin-top:16px;max-width:640px}.detail-form .field-grid{grid-template-columns:1fr}.form-error{margin-top:16px}.detail-form .form-actions{max-width:640px}.world-people :deep(.v-btn__content){gap:8px;white-space:normal;overflow-wrap:anywhere;min-width:0}.world-people :deep(.v-btn){max-width:100%;text-transform:none;letter-spacing:normal}
-.form-fields p{margin-block:0}
+.directory-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
+.directory-heading h2{font-size:14px}
+.directory-heading small{font-weight:400;margin-left:4px}
+.contacts-head{border-top:1px solid var(--line-soft);margin-top:16px;padding-top:8px}
+.contact-list{max-height:56dvh;overflow:auto;min-width:0}
+.contact-row{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;margin-bottom:4px}
+.contact-row :deep(.v-list-item__content){min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.contact-row :deep(.v-list-item__prepend){margin-right:8px}
+.directory-detail+.directory-detail{border-top:1px solid var(--line-soft)}
+.directory-value{overflow-wrap:anywhere;min-width:0}
+.detail-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto;width:100%}
 .form-fields textarea{min-height:100px;max-height:none}
-.form-actions{border-top:1px solid var(--line-soft);padding-top:16px}
-.world-empty{max-width:none}
-@media(max-width:840px){.directory-workspace{grid-template-columns:1fr;gap:0}.contact-list{max-height:200px}.directory{margin-bottom:16px}}
-.world-people :deep(.v-chip__content){white-space:normal;overflow-wrap:anywhere}
-@media(max-width:480px){.world-people .workspace-card{padding:16px}.metadata{grid-template-columns:1fr}.detail-header button{margin-left:0}.detail-actions button{width:100%}}
+.edit-hint{margin:12px 16px}
+@media(max-width:960px){.contact-list{max-height:200px}}
 </style>
