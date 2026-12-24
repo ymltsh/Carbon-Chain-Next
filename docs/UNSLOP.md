@@ -1,4 +1,6 @@
-# Unslop · 视觉质量复核
+# Unslop · 视觉质量复核（历史）
+
+以下记录的是当时的视觉精修和实测，当前生产视觉已迁移至 [Corporate Clean](UI_DESIGN.md)。
 
 方法来自 Damir Sokolovsky (@heydamir) 的 [Unslop](https://github.com/heydamir/unslop/tree/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd)，固定版本 `7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd`，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本轮阅读了 [SKILL](https://github.com/heydamir/unslop/blob/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd/skills/unslop/SKILL.md)、[signs](https://github.com/heydamir/unslop/blob/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd/skills/unslop/references/signs.md)、[CJK](https://github.com/heydamir/unslop/blob/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd/skills/unslop/references/cjk.md)、[tokens](https://github.com/heydamir/unslop/blob/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd/skills/unslop/references/tokens.md) 及 refs、visuals，并查看其 dashboard 改造参考图。本项目独立应用并调整审查方法，未复制参考图、源代码或安装/执行项目脚本。
 
@@ -42,10 +44,10 @@
 
 | 场景 | 起点 | 精修后 |
 | --- | --- | --- |
-| 空库控制台：统计不再重复套卡 | ![before](unslop-before/02-console-empty-light.png) | ![after](ui-preview/02-console-empty-light.png) |
-| 桌面深色阅读：单一身份与适度行长 | ![before](unslop-before/04-mailbox-dark.png) | ![after](ui-preview/04-mailbox-dark.png) |
-| 深色模型配置：统一节奏与权重 | ![before](unslop-before/06-models-dark.png) | ![after](ui-preview/06-models-dark.png) |
-| 手机阅读：同样可触达、减少多余纵向空间 | <img src="unslop-before/10-mobile-reading.png" width="220" alt="精修前"> | <img src="ui-preview/10-mobile-reading.png" width="220" alt="精修后"> |
+| 空库控制台：统计不再重复套卡 | ![before](unslop-before/02-console-empty-light.png) | ![after](unslop-after/02-console-empty-light.png) |
+| 桌面深色阅读：单一身份与适度行长 | ![before](unslop-before/04-mailbox-dark.png) | ![after](unslop-after/04-mailbox-dark.png) |
+| 深色模型配置：统一节奏与权重 | ![before](unslop-before/06-models-dark.png) | ![after](unslop-after/06-models-dark.png) |
+| 手机阅读：同样可触达、减少多余纵向空间 | <img src="unslop-before/10-mobile-reading.png" width="220" alt="精修前"> | <img src="unslop-after/10-mobile-reading.png" width="220" alt="精修后"> |
 
 Chrome 158.0.8127.0 实测（1440 桌面/390 移动、合成中英文长信）：
 
