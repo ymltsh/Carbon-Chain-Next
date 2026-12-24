@@ -1,62 +1,66 @@
-# 私人邮局 · UI 重构设计与验收
+# Carbon Chain Next · 工作区设计规范
 
-适用于 Carbon Chain Next，不采用通用 Agent 控制台的信息架构。用户的核心任务是**认识另一个世界的人、写下一封信，以及在回信到达时安静阅读**。管理模型、部署和角色内部状态是支持任务，不应与通信争夺首屏。新界面不增加后端 API 或模型调用，不预置角色、世界、信件或假模型。
+本轮以实际可用的桌面应用为方向：中性浅/深灰界面、明确的任务导航、紧凑的配置工作区，通信保持舒适阅读排版。不是通用 Agent 控制台，不移植 AstrBot 的产品功能，不改变信箱协议或预置世界、角色、信件。与第一轮相比，移除了拟物邮戳、主题色铺满页面、巨型欢迎卡及堆叠管理弹窗。
 
-## 设计依据与落实
+## 调研来源与取舍
 
-- Material Design 3 [Canonical layouts](https://m3.material.io/foundations/layout/canonical-examples/overview) 与官方可读的 [list-detail 指南](https://developer.android.com/develop/adaptive-apps/guides/canonical-layouts)：扩展宽度同时呈现目录、列表与详情，窄宽度保留当前选中对象并在列表、详情之间导航。借鉴 [M3 List Accessibility](https://m3.material.io/components/lists/accessibility) 的非纯颜色选中指示、明确选择与焦点；不复制 Android 专用组件。
-- [M3 Design for desktop](https://m3.material.io/foundations/desktop/components)：工具和支持任务分离成独立面板，保留合适的交互尺寸。这里使用浏览器原生 dialog 及本地应用布局，不引入 Android 组件或新 UI 框架。
-- [WCAG 2.2](https://www.w3.org/TR/WCAG22/) 作为可测试目标：1.4.3 AA 普通文本 4.5:1、大字 3:1；1.4.11 关键图形或控件辨识 3:1；1.4.10 在 320 CSS px 重排而不要求横向滚动；2.4.7 可见焦点、2.4.11 AA 焦点不被作者内容完全遮住；2.5.8 AA 指针目标最小 24×24 CSS px 或满足间距/规定例外。此设计优先 44×44 CSS px 按钮与全宽可点标签，44×44 不是 2.5.8 AA 的数值。使用真实按钮、标签、标题、当前项标识、原生对话框和非纯颜色状态。测试覆盖下文场景，**不是 WCAG 全量合规审计**。
+实际阅读并检出 AstrBot **v4.29.4** （`61335414433db721b3f7ecc93f90deafe0a59d78`），仅借鉴结构、密度和风格，不复制源码或引入其依赖：
 
-## 信息架构
+- [MainRoutes](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/router/MainRoutes.ts)、[hash router](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/router/index.ts)、[FullLayout](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/layouts/full/FullLayout.vue)：持久应用壳、通信状态与页面切换解耦。CCN 用轻量固定枚举 hash 路由，FastAPI 无需新增 SPA catch-all。
+- [sidebarItem](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/layouts/full/vertical-sidebar/sidebarItem.ts)、[VerticalSidebar](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/layouts/full/vertical-sidebar/VerticalSidebar.vue)：分组导航和窄屏抽屉。CCN 只保留真实通信/管理功能。
+- [ProviderPage](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/views/ProviderPage.vue) 及其 [provider components](https://github.com/AstrBotDevs/AstrBot/tree/v4.29.4/dashboard/src/components/provider)：来源列表、当前详情、模型用途分区。CCN 用已有连接及分场景绑定，不增加供应商类型或模型能力探测。
+- [Settings](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/views/Settings.vue)、[WelcomePage](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/views/WelcomePage.vue)：可独立访问的设置、紧凑分节和渐进引导，跳过引导也不会造数据。
+- [Light/Dark theme](https://github.com/AstrBotDevs/AstrBot/tree/v4.29.4/dashboard/src/theme)、[字号与形状](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/scss/_variables.scss)、[仪表壳](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/styles/dashboard-shell.css)、[配置行](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/styles/config-form.css)：原项目使用中性背景、有限蓝色强调、8px 基础圆角、约 14px 正文、24px 标题及 60px 配置行，窄屏配置行堆叠。CCN 自有 token 和组件，不照搬颜色或样式文件。
 
-| 区域 | 任务 |
-|---|---|
-| 顶栏 | 邮局身份、当前模型状态、主题切换、统一设置；移除多个并列管理入口 |
-| 通讯录 | 世界下的笔友，明确当前选中对象；直接新增、编辑世界，在笔友工作台编辑笔友 |
-| 往来信件 | 50 条页、手动刷新、投递状态、日期、可读预览、当前页本机未读 |
-| 信纸阅读 | 发信者、时间、状态、原文；按需要回信、重投或复盘。正文充分留白且使用衬线阅读字体 |
-| 设置中心 | 全局：模型配置（对话、记忆）、服务/备份、学习设置；当前世界及笔友：创作资源、自主笔友及折叠的角色调试 |
-| 初次打开 | 先建世界、再认识笔友、按需配置投递模型。可先写草稿；引导可跳过并重新打开，空信箱仍真实空白 |
+设计规范依据：[Fluent 2 color](https://fluent2.microsoft.design/color)（中性色与品牌色角色）、[M3 tonal color](https://m3.material.io/styles/color/the-color-system/key-colors-tones)（语义色与表面）、[M3 canonical layouts](https://m3.material.io/foundations/layout/canonical-examples/overview)（列表/详情自适应）、[Carbon spacing](https://www.carbondesignsystem.com/building-blocks/foundations/spacing/overview) 与 [forms](https://www.carbondesignsystem.com/building-blocks/core/patterns/forms)（一致的间距和表单阅读顺序）、[WCAG 2.2](https://www.w3.org/TR/WCAG22/)（可测试可访问目标）。
 
-移动宽度（≤760px）使用单面列表/阅读和可展开通讯录，列表返回保留选中状态，不自动跳转阅读未选中的信。中等宽度（≤1023px）通讯录收为折叠区域，扩展宽度并排三栏。大屏长列表独立滚动保留阅读区域。原信、回信到达时间、页外选中信件、UUID 防重、草稿恢复和重投确认的已有协议不改。
+## 可检查规范
 
-未读**仅限已加载的当前页、实际已经到达的来信**，不是服务端全局状态：进入可见阅读页才标记当前浏览器已读。按信箱 UUID 及笔友编号保存最多最近 1000 个已读标识，不保存原文、不新增轮询；若存储不可用、换浏览器或很旧标识超出保存量，本地标记可能重新显示未读。
+| 项目 | 实现 |
+| --- | --- |
+| 表面与语义色 | 浅色 canvas / surface `#f5f6f8 / #ffffff`，深色 `#18191b / #222326`；蓝色仅用于主动作、当前选中、链接和就绪状态，警告/错误独立文本及语义色；没有以颜色作为唯一信息 |
+| 字型 | 本机系统字体及 CJK 回退，不从网络加载；页面标题 24px/700，通用章节标题 18px/680，正文与控件 14px，辅助说明 13px；读信正文 16px、1.85 行高、保留原文换行。控件输入值正常字重 |
+| 间距与形状 | 4/8/12/16/24/32px 为主要级差，工作区页面 24px 边距，组件 8px、普通卡 12px 圆角；边框区分表面，阴影仅轻微分层。所有主要按钮至少 44px 高 |
+| 配置表单 | 模型来源选择/详情独立，桌面配置行左标签/说明右控件、主要配置行约 60px；分场景路由同卡分节，服务右侧主要输入限宽约 270px。窄屏左右行堆叠且保留原标签/确认/错误 |
+| 响应式 | 宽屏全局侧栏与通讯录、列表详情并行；≤1120px 通讯录收起，≤760px 全局导航抽屉和单面列表/详情。主面板/卷动无正文方向横向溢出目标为 320 CSS px |
+| 键盘/颜色 | 3px 可见焦点、真实链接/按钮/表单标签、当前项含语义标识、跳转链接、抽屉 Escape 返回触发控件、原生短时确认/编辑框。对比目标 WCAG 1.4.3 AA 普通文本 4.5:1 / 大字 3:1、1.4.11 AA 重要非文本 3:1、2.4.7 可见焦点、2.4.11 焦点不完全被作者内容遮挡、2.5.8 最小目标 24 CSS px 或符合间距/例外（44px 是本设计要求，不是该 AA 条款数值） |
 
-## 视觉系统与组件边界
+这是本项目具体设计规则，不是全量 WCAG 合规或移植某个第三方设计系统的声明。
 
-在 `web/src/style.css` 统一色彩/边框、间距、圆角、阴影及焦点：浅色米白纸张、墨绿操作、棕色邮戳；深色绿黑背景、低眩光信纸与浅薄荷操作。系统字体承担导航和表单，正文和文学标题选用本地衬线字体回退；不请求远程字体或素材。间距按 4/8/12/16/24/32 CSS px，主要按钮至少 44px 高。遵循系统主题，可在浏览器切换并保存本地偏好；存储不可用则仍可使用。加载、空态、未配置、错误、旧信箱锁定使用不同文本反馈。
+## 信息架构与组件
 
-- `useMailbox.ts`：信箱会话、API/mailbox header 锁、异步请求序号及 ETag、分页/选中正文、独立草稿与寄出确认、刷新、状态。
-- `appearance.ts`：系统及本地主题偏好、当前页已到达信件的本地已读标识。
-- `Welcome.vue`：可跳过的开始指南和真实空信箱；没有预置数据。
-- `SettingsHub.vue`：按作用域组织独立原生对话框导航。已有 ModelSettings、RuntimeSettings、CreativeImport、LetterStudy、AutonomySettings 保持各自的业务职责。
-- `App.vue`：呈现通讯录、阅读/列表布局，编辑表单与组件间协调。移除原仅用于 VBtn 的 Vuetify 运行时依赖，保留 Vue、Vite、TypeScript 及本地 Lucide 图标。
+| 页面 | 任务 |
+| --- | --- |
+| 信箱 | 通讯录、按角色通信、50 条分页、已寄/来信状态和正文，原有写信/草稿/重试/阅读中复盘保留 |
+| 模型配置 | 模型连接（来源列表、详情、固定测试）、分场景路由（全局或笔友、对话/决策、独立记忆，链接到复盘设置） |
+| 服务设置与备份 | 当前运行/下次启动、网络传输与口令；快照列表、创建与非覆盖恢复；保存不自动重启 |
+| 学习设置 | 全局独立指导连接与开关；具体已寄信件的复盘仍在阅读上下文中明确授权 |
+| 创作资源 | 明确世界/笔友作用域；已启用资源，JSON 导入和只读预览并排、移动堆叠；确认写入、移除 |
+| 自主笔友 | 当前角色与状态、活动设置和授权、单独调试页内区；计划、记忆、日记与状态、执行记录分开浏览，默认不展开内部状态 |
+| 开始通信 | 真实空库的三步清单，可跳过、恢复；不制作演示数据 |
+
+`WorkspaceNavigation.vue` 是持久壳的分组导航；`workspaceRoute.ts` 只编码白名单页面/分区及信箱 UUID、世界/笔友/信件 ID、页码和移动阅读状态。深链接、刷新与前进/后退通过相同校验进入；不同信箱 UUID 拒绝旧 ID，错误的世界与笔友组合不会选中角色；真实 API 仍用 X-Mailbox-ID。URL 不包含正文、配置名称、草稿、设定或密钥。目标是恢复通信状态，管理表单的未保存输入不会跨页面、刷新或不同作用域保存；管理页内部分区切换不需要重新注册整套模型连接。
+
+`useMailbox.ts` 保持信箱状态单一来源及请求序号、ETag、晚回包/寄出确认隔离；`appearance.ts` 保存主题和当前页本地已读标识；`App.vue` 协调视图与编辑表单，管理页不再嵌套 dialog。只有新建/编辑、写信、选中原信的复盘与实际确认保留短时对话上下文。API 与服务器没有增加新功能。创作预览按世界和角色复位，异步预览晚回包不能复活旧作用域；已提交的写请求不是被导航取消的事务。
+
+未读仅当前已加载页实际已到达来信，只有信箱可见阅读区域才标已读。按信箱与笔友保存最多最近 1000 个已读标识。主题、草稿、已读与会话的页码/选中编号仍为本机存储；换浏览器/信箱不同或禁用存储时不保证阅读标记延续。
 
 ## 实际浏览器截图
 
-以下图片均来自本轮 Chromium 158 实际运行的独立临时合成信箱和本机模型替身。虚构世界、笔友、信件仅为测试资料，不会被生产启动预载。图片位于文档目录，不打包到应用。
+以下为临时合成世界、笔友、信件和本机模型替身的真实渲染，未使用实际用户资料、凭据或供应商；图片在文档中，不打包至生产。
 
 | 页面 | 预览 |
 | --- | --- |
-| 初次打开（浅色桌面） | ![空库引导](ui-preview/01-onboarding-light.png) |
-| 通信工作台（深色桌面） | ![通信工作台](ui-preview/04-mailbox-dark.png) |
-| 分组设置（深色桌面） | ![设置中心](ui-preview/05-settings-dark.png) |
+| 信件阅读（深色桌面） | ![通信工作区](ui-preview/04-mailbox-dark.png) |
+| 模型连接（深色桌面） | ![模型来源与详情](ui-preview/06-models-dark.png) |
+| 分场景路由（深色桌面） | ![分场景模型](ui-preview/15-routing-dark.png) |
+| 服务启动配置（浅色桌面） | ![服务设置](ui-preview/12-runtime-light.png) |
+| 创作资源（深色桌面） | ![作用域、导入和预览](ui-preview/08-import-dark.png) |
 | 移动端阅读（390×844） | <img src="ui-preview/10-mobile-reading.png" width="280" alt="移动端阅读与返回信件列表"> |
 
-完整复测脚本可另外产出浅色通信、写信表单、模型、服务、学习、创作、自主设置、深色移动阅读和移动设置等截图。
+## 重跑与验收范围
 
-## 本轮验收
-
-基线为 main `ceb804ae3ab09bdff2bb9be1215aa8f421260e50`。独立分支重新实现响应式样式，不合入其他未合并 QA 分支，也不改变服务器数据或后端。Python 3.12.16 / Node 24.24.0 / Debian 13 / Chromium 158.0.8127.0，全部在临时库测试。
-
-- **后端**：61/61 unittest 通过。
-- **前端**：vue-tsc 和 Vite 生产构建通过（CSS 20.88 kB、JS 145.72 kB，Vite 输出未压缩体积；原 Vuetify 样式及运行时不再进入产物）。
-- **真实 Chromium 既有工作流**：drafts（含 browser_config）、creative、study、agency_panel、agency_e2e、recovery、inbox_pages 七套均退出 0。设置导航脚本改由实际统一入口进入；原有功能断言保留。验证草稿跨信箱、晚回包、丢响应、存储限制、模型三路分场景、局部编辑、备份、创作预览、独立复盘、自主与中断恢复及分页。
-- **新 UI**：实际 HTTP 应用、两次本机合成模型调用；1440×900 空库引导/跳过/恢复、配置前暂存、寄出收信、当前页未读读后变化、主题保存与刷新、真实打开各管理面板；390×844、360×800、320×640 模拟触摸、名单切换、列表/阅读、长姓名及连续长词、对话框缩短高度、草稿恢复、设置。检查页面/对话框无横向溢出和按钮横向越界。本轮正文读入两封对应回信，另一位笔友无信件，也未产生额外调用。
-- **可访问性检查**：Tab 可达跳转链接、3px 可见焦点、Enter 到通信工作台、Esc 关闭设置后返回触发按钮。通过程序依据 WCAG 相对亮度计算实际 CSS token 的 12 组配对；浅色普通文字最低 5.25:1，深色最低 5.36:1，焦点最低 6.71:1；控件边框相对纸张或面板最低 4.21:1。未测试所有状态、辅助技术、所有语言字体/缩放组合、实体手机软键盘或系统读屏。不能宣称完整 WCAG 2.2 合规。
-
-### 重跑
+基线 main `ac402aab250cadbda74769a5701e0739d16610da`，本轮只有前端、测试入口与文档，未合并其他独立 QA 分支。隔离环境真实 HTTP + Chromium：
 
 ```sh
 .venv/bin/python -m unittest discover -s tests -v
@@ -65,8 +69,8 @@ export CHROMIUM_BIN=/path/to/chromium
 for s in drafts creative study agency_panel agency_e2e recovery inbox_pages; do
   PYTHONPATH=. .venv/bin/python tests/browser_${s}.py || exit 1
 done
-CCN_UI_SHOTS=/tmp/ccn-ui-preview PYTHONPATH=. .venv/bin/python tests/browser_ui_redesign.py
+CCN_UI_SHOTS=/tmp/ccn-workspaces-shots PYTHONPATH=. .venv/bin/python tests/browser_ui_redesign.py
 git diff --check
 ```
 
-未使用真实模型或私人信箱做界面测试；实体设备和实际部署上的长期使用、视觉偏好与无障碍全量审计仍需各自验收。
+完整脚本输出所有主要页面的浅色/深色桌面、移动截图和可重复回归记录。测试验收与限制见 [ACCEPTANCE](ACCEPTANCE.md)；并非实体手机、实际系统输入法、读屏、全部语言字体或 WCAG 完整审计，不代表真实模型质量或部署环境联调。
