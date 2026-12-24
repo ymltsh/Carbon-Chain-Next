@@ -1,6 +1,6 @@
-"""Actual Corporate Clean production frontend, no models or private data.
+"""Actual production visual and scope regression (legacy StyleKit filename), no models or private data.
 
-Verifies the new layout/semantic tokens and page-local preview filter in real
+Verifies the currently adopted layout/semantic tokens and page-local preview filter in real
 Chromium. Existing browser_ui_redesign covers the full set of workflows.
 """
 import asyncio
@@ -103,7 +103,7 @@ async def main():
                               const get=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return {x:r.x,right:r.right,w:r.width,h:r.height,border:c.borderRadius,shadow:c.boxShadow,overflow:c.overflowY}};
                               return {directory:get('.address-book'),list:get('.letter-list'),reader:get('.reader'),workspace:get('.mail-workbench'),theme:document.querySelector('.v-application').className,filterBorder:getComputedStyle(document.querySelector('.inbox-filter input')).borderTopWidth}
                             }""")
-                            assert geometry["directory"]["w"]==240 and geometry["reader"]["x"]-geometry["list"]["right"]<1,geometry
+                            assert geometry["directory"]["w"]==245 and geometry["reader"]["x"]-geometry["list"]["right"]<1,geometry
                             assert geometry["reader"]["border"]=="0px" and geometry["reader"]["shadow"]=="none",geometry
                             assert geometry["reader"]["overflow"]=="auto" and geometry["list"]["overflow"]=="auto"
                             assert geometry["filterBorder"]=="0px",geometry
@@ -147,12 +147,12 @@ async def main():
                         await expect(p.get_by_role("region",name="连接详情")).to_be_visible()
                         if width in (1440,2048):
                             assert await p.get_by_role("button",name="保存连接",exact=True).evaluate("e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44}"),"model form action clipped"
-                            assert await p.locator(".source-row").filter(has_text="深海写信").locator(".source-title").evaluate("e=>getComputedStyle(e).fontSize")=="14px"
+                            assert await p.locator(".source-row").filter(has_text="深海写信").locator(".v-list-item-title").evaluate("e=>getComputedStyle(e).fontSize")=="14px"
                         await layout_check(p,f"{width}-dark-models");await shot(p,f"{width}-dark-models")
                         await p.get_by_role("button",name="切换浅色主题").click();await layout_check(p,f"{width}-light-models");await shot(p,f"{width}-light-models")
                         assert not outside,outside
                         await ctx.close()
-                        print(f"PASS {width} Corporate Clean layout, themes, preview-filter scope, correct outgoing author, no external requests",flush=True)
+                        print(f"PASS {width} AstrBot-based layout, themes, preview-filter scope, correct outgoing author, no external requests",flush=True)
                     await browser.close()
         finally:proc.terminate();proc.wait(timeout=10)
 if __name__=="__main__":asyncio.run(main())

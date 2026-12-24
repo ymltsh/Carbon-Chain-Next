@@ -5,6 +5,7 @@ import type {World,Person} from './useMailbox'
 import type {Page} from './workspaceRoute'
 import AppShell from './ui/AppShell.vue'
 import PageTitle from './ui/PageTitle.vue'
+import EmptyState from './ui/EmptyState.vue'
 import WorkspaceNavigation from './WorkspaceNavigation.vue'
 import ConsoleOverview from './ConsoleOverview.vue'
 import WorldPeople from './WorldPeople.vue'
@@ -78,7 +79,7 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
      </v-card>
      <CreativeImport v-if="page==='creative'&&current" :key="catalog.mailbox+':'+world+':'+person" :api="api" :world="world" :person="person" :world-name="current.name" :person-name="pal?.name||''" @changed="emit('imported',$event)"/>
      <AutonomySettings v-else-if="page==='autonomy'&&pal" :key="catalog.mailbox+':'+person" :api="api" :person="person" :name="pal.name"/>
-     <section v-else class="workspace-card simple-empty"><Users :size="32"/><p>{{page==='creative'?'请先选择或创建世界。':'请选择要管理的笔友。'}}</p><button type="button" class="outline" @click="navigate('people')">管理世界与笔友</button></section>
+     <EmptyState v-else :icon="Users" :title="page==='creative'?'请先选择或创建世界。':'请选择要管理的笔友。'"><v-btn variant="tonal" type="button" @click="navigate('people')">管理世界与笔友</v-btn></EmptyState>
     </template>
    </div>
   </main>

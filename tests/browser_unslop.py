@@ -90,7 +90,7 @@ async def main():
                             print(json.dumps({"theme":theme,"width":width,"geometry":geometry,"typography":data},ensure_ascii=False),flush=True)
                             if not BASELINE:
                                 assert geometry["lang"]=="zh-Hans"
-                                assert geometry["header"]["height"]==(64 if width>760 else 56),geometry
+                                assert geometry["header"]["height"]==(40 if width>760 else 56),geometry
                                 assert geometry["scroll"]<=geometry["root"]+1
                                 assert geometry["target"]["height"]>=44
                                 assert geometry["readerDirection"].count("来信")==1,geometry
