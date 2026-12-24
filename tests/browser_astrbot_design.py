@@ -118,6 +118,11 @@ async def main():
                         await row_geometry(page,"#runtime-host",width<500)
                         assert await page.locator(".ui-config-row").count()>=6
                         await layout_check(page,f"{width}-service");await shot(page,f"{width}-light-runtime")
+                        runtime=await page.locator('.runtime-settings').bounding_box()
+                        await page.get_by_role('button',name='本地备份').click()
+                        await expect(page.get_by_role('heading',name='本地快照',exact=True)).to_be_visible()
+                        backups=await page.locator('.runtime-settings').bounding_box()
+                        assert abs(runtime['x']-backups['x'])<1 and abs(runtime['width']-backups['width'])<1,(runtime,backups)
                         await open_setting(page,"世界与笔友")
                         await expect(page.locator(".ui-list-detail")).to_be_visible()
                         await layout_check(page,f"{width}-people");await shot(page,f"{width}-light-people")
