@@ -1,0 +1,2 @@
+# Fixture checksums intentionally include the original line endings.
+*.json -text

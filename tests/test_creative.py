@@ -1,5 +1,7 @@
 """Synthetic API and context acceptance for M3; no provider, no existing mailbox."""
+import hashlib
 import json
+from pathlib import Path
 import os
 import tempfile
 import unittest
@@ -25,6 +27,62 @@ class Creative(unittest.TestCase):
         return dict(kind=kind,source=json.dumps(src),world=world,person=person,**extra)
     def commit(self,d):
         x=self.c.post("/api/creative/apply",json={**d,"request":str(uuid4())});self.assertEqual(x.status_code,200,x.text);return x.json()["person"]
+    def test_repository_real_size_fixtures_import_without_automatic_content(self):
+        folder=Path(__file__).resolve().parent/"fixtures"/"creative"
+        expected=[
+            ("main_rudeus-greyrat-c4949122675e_spec_v2.json",22335,
+             "31e0e12beb05dd4cee6157ff30add85fb0e5e189d3e60150802ca883c148de97"),
+            ("Mushoku Tensei Jobless Reincarnation✨.json",779112,
+             "aaa368e36060c8811b6de37ecd132f72a346e3fb5715bebdc56bfa331707f657")]
+        sources=[]
+        for filename,length,digest in expected:
+            raw=(folder/filename).read_bytes()
+            self.assertEqual(len(raw),length)
+            self.assertEqual(hashlib.sha256(raw).hexdigest(),digest)
+            sources.append(raw.decode("utf-8"))
+        card=dict(kind="card",source=sources[0],world=self.east)
+        self.assertEqual(self.c.get("/api/catalog").json()["people"],[])
+        preview=self.c.post("/api/creative/preview",json=card)
+        self.assertEqual(preview.status_code,200)
+        plan=preview.json()
+        self.assertEqual(len(plan["card"]["persona"]),16176)
+        self.assertEqual(self.c.get("/api/catalog").json()["people"],[])
+        p=self.commit(card)
+        record=next(x for x in self.c.get("/api/catalog").json()["people"] if x["id"]==p)
+        self.assertTrue(all(record[k]==plan["card"][k] for k in ("name","persona")))
+        other=self.commit(self.payload("card",{"name":"Independent fixture","description":"No shared book"},self.west))
+        before=self.c.get(f"/api/creative/{p}").json()
+        book=dict(kind="book",source=sources[1],world=self.east,person=p,budget=6000)
+        preview=self.c.post("/api/creative/preview",json=book)
+        self.assertEqual(preview.status_code,200)
+        plan=preview.json()
+        self.assertEqual(plan["summary"]["book_total"],320)
+        self.assertEqual(plan["summary"]["book_accepted"],314)
+        self.assertEqual(plan["summary"]["entries_over_budget"],18)
+        self.assertEqual(sum("secondary" in x for x in plan["entries"]),52)
+        self.assertEqual(self.c.get(f"/api/creative/{p}").json(),before)
+        self.assertEqual(self.commit(book),p)
+        self.assertEqual(self.c.get(f"/api/creative/{p}").json()["assets"],[{"kind":"book","count":314}])
+        self.assertEqual(self.c.get(f"/api/creative/{other}").json()["assets"],[])
+        # Trigger a bounded selection of resource keywords with test-only
+        # messages; the original source and normalized stored entries are exact.
+        keywords=" ".join(x["keys"][0] for x in plan["entries"] if x["keys"])[:12000]
+        msgs=[{"role":"system","content":"Base fixture"},{"role":"user","content":keywords}]
+        with self.app.state.engine.connect() as conn:
+            stored=json.loads(conn.execute(assets.select().where(assets.c.person==p,assets.c.kind=="book")).one().data)
+            self.assertTrue(stored["entries"]==plan["entries"])
+            self.assertEqual(stored["budget"],6000)
+            out=enrich_context(conn,p,msgs)
+            self.assertEqual(enrich_context(conn,other,msgs),msgs)
+        self.assertEqual(out[0],msgs[0])
+        self.assertEqual(out[-1],msgs[-1])
+        injected=[x["content"].split("\n",1)[1] for x in out[1:-1]]
+        self.assertTrue(injected)
+        self.assertLessEqual(sum(map(len,injected)),6000)
+        self.assertEqual(self.c.get(f"/api/letters/{p}").json(),[])
+        self.assertEqual(self.c.get(f"/api/letters/{other}").json(),[])
+        self.assertIsNone(self.app.state.worker)
+
     def test_card_preview_independent_instances_and_literal_extensions(self):
         src={"spec":"chara_card_v2","data":{"name":"Jin","description":"{{char}} of {{world}}, {{user}}",
              "first_mes":"NEVER seed a letter","extensions":{"script":"arbitrary ignored text"},
