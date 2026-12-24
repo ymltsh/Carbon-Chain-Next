@@ -13,7 +13,11 @@ assets = Table("creative_assets", schema,
     Column("person", ForeignKey("people.id"), primary_key=True),
     Column("kind", String, primary_key=True), Column("data", Text, nullable=False))
 
-MAX_BYTES, MAX_ENTRIES, BUDGET = 256 * 1024, 200, 6000
+MAX_BYTES, MAX_ENTRIES, BUDGET = 1024 * 1024, 512, 6000
+MAX_PERSONA, MAX_KEYS, MAX_KEY_LENGTH = 24000, 200, 256
+MAX_GROUPS = 200
+# ST world_info_logic enum (official release/public/scripts/world-info.js).
+SECONDARY_LOGIC = {0:"AND ANY",1:"NOT ALL",2:"NOT ANY",3:"AND ALL"}
 MACRO = re.compile(r"\{\{([^{}]{1,256})\}\}")
 KNOWN = {"char", "user", "world", "newline"}
 
@@ -36,9 +40,9 @@ def _obj(v):
         raise ValueError("预期 JSON 对象")
     return v
 
-def _list(v):
-    if not isinstance(v, list) or len(v) > MAX_ENTRIES:
-        raise ValueError(f"预期最多 {MAX_ENTRIES} 个项目的列表")
+def _list(v, limit=MAX_ENTRIES):
+    if not isinstance(v, list) or len(v) > limit:
+        raise ValueError(f"预期最多 {limit} 个项目的列表")
     return v
 
 def _reject_number(value):
@@ -54,60 +58,95 @@ def _unique(pairs):
 
 def convert(kind, source, group=0):
     if len(source.encode("utf-8")) > MAX_BYTES:
-        raise ValueError("JSON 超出 256 KiB 上限")
+        raise ValueError("JSON 超出 1 MiB 上限")
     try:
         obj = _obj(json.loads(source,object_pairs_hook=_unique,parse_constant=_reject_number))
         json.dumps(obj,ensure_ascii=False).encode("utf-8")
     except (json.JSONDecodeError, RecursionError) as e:
         raise ValueError("无效或嵌套过深的 JSON") from e
     notes = set()
+    skips = defaultdict(int)
+    book_total = 0
+    ignored_fields = defaultdict(int)
     def ignored(d, keys, path):
         for k in d.keys()-set(keys):
-            notes.add(f"{path}.{k[:100]}：未导入")
+            if path.startswith("entries["):
+                scope = "entries[].extensions" if path.endswith(".extensions") else "entries[]"
+                ignored_fields[f"{scope}.{k[:100]}"] += 1
+            else:
+                notes.add(f"{path}.{k[:100]}：未导入")
+    def skip(tag, reason):
+        skips[reason] += 1
+        notes.add(f"{tag}：{reason}，跳过")
     def macros(text):
         for m in MACRO.finditer(text):
             if m[1].strip().lower() not in KNOWN:
                 notes.add("未支持宏（保留为纯文本）：" + m[0][:100])
     def piece(text, order, depth=None, keys=None):
-        text = _text(text); macros(text)
+        _text(text); macros(text)
         return dict(text=text,order=order,depth=depth,keys=keys)
     def book(d):
+        nonlocal book_total
         ignored(d,{"entries","name"},"book")
         rows=d.get("entries")
         if isinstance(rows,dict): rows=list(rows.values())
         pieces=[]
+        notes.add("关键词按已可见信件正文进行不区分大小写的子串匹配；未指定大小写/整词/扫描深度的全局默认不随文件迁移")
         for i,row in enumerate(_list(rows)):
+            book_total += 1
             e=_obj(row)
             tag=f"entries[{i}]"
-            ignored(e,{"key","keys","constant","content","order","insertion_order","position","enabled","disable","depth","comment","name","uid","id","extensions","selective","keysecondary","secondary_keys"},tag)
+            ignored(e,{"key","keys","constant","content","order","insertion_order","position","enabled","disable","depth","comment","name","uid","id","extensions","selective","keysecondary","secondary_keys","selectiveLogic"},tag)
             ext=_obj(e.get("extensions",{}))
             ignored(ext,{"position","depth"},tag+".extensions")
             if e.get("enabled") is False or e.get("disable") is True:
-                notes.add(tag+"：已停用，跳过"); continue
+                skip(tag,"已停用"); continue
             # Do not accidentally broaden an entry whose secondary matching is unsupported.
-            restricted = (e.get("selective") and (e.get("keysecondary") or e.get("secondary_keys")))
+            restricted = bool(e.get("selective") and (e.get("keysecondary") or e.get("secondary_keys")))
+            char_filter = e.get("characterFilter") or ext.get("characterFilter") or {}
+            if not isinstance(char_filter, dict): raise ValueError("角色筛选格式无效")
             conditional = any(e.get(k) or ext.get(k) for k in ("use_regex","useRegex","vectorized","delayUntilRecursion","group","sticky","cooldown","delay"))
             probability = e.get("probability",ext.get("probability",100))
-            if restricted or conditional or (probability is not None and probability != 100):
-                notes.add(tag+"：复杂触发条件未转换，整条跳过"); continue
+            if probability is not None and probability != 100:
+                skip(tag,"概率触发条件未转换"); continue
+            explicit_search = (any(e.get(k) is True or ext.get(k) is True for k in ("caseSensitive","matchWholeWords"))
+                               or e.get("scanDepth") is not None or ext.get("scanDepth") is not None)
+            if conditional or explicit_search or char_filter.get("names") or char_filter.get("tags") or any(e.get(k) or ext.get(k) for k in (
+                "matchPersonaDescription","matchCharacterDescription","matchCharacterPersonality",
+                "matchCharacterDepthPrompt","matchScenario","matchCreatorNotes","automationId","triggers")):
+                skip(tag,"复杂触发条件未转换"); continue
             keys=e.get("key",e.get("keys",[]))
-            keys=[_text(k,128) for k in _list(keys)]
-            if len(keys)>32: raise ValueError("单条最多 32 个关键词")
+            keys=[_text(k,MAX_KEY_LENGTH) for k in _list(keys,MAX_KEYS)]
             keys=[k for k in keys if k]
-            if any(k.startswith("/") and "/" in k[1:] for k in keys):
-                notes.add(tag+"：正则关键词不支持，整条跳过"); continue
+            secondary=None
+            logic=None
+            if restricted and not e.get("constant"):
+                raw=e.get("keysecondary") or e.get("secondary_keys")
+                secondary=[_text(k,MAX_KEY_LENGTH) for k in _list(raw,MAX_KEYS)]
+                secondary=[k for k in secondary if k]
+                logic=e.get("selectiveLogic",ext.get("selectiveLogic",0))
+                if type(logic) is not int or logic not in SECONDARY_LOGIC or not secondary:
+                    skip(tag,"未知或空次级关键词逻辑"); continue
+            if any(k.startswith("/") and "/" in k[1:] for k in keys+(secondary or [])):
+                skip(tag,"正则关键词不支持"); continue
             if not e.get("constant") and not keys:
-                notes.add(tag+"：没有启用方式，跳过");continue
+                skip(tag,"没有启用方式");continue
             pos=ext.get("position",e.get("position",0))
             if pos in (0,1,"before_char","after_char"):
                 depth=None
                 notes.add("角色定义前/后位置统一转换为基础设定之后、通信历史之前")
             elif pos==4:
+                if e.get("role",ext.get("role",0)) not in (0,None): notes.add(tag+"：历史深度角色转换为设定片段，不伪造通信历史")
                 depth=_int(ext.get("depth",e.get("depth",4)),0,100)
             else:
-                notes.add(tag+"：示例、作者备注或 outlet 位置不支持，跳过");continue
+                skip(tag,"示例、作者备注或 outlet 位置不支持");continue
             entry=piece(e.get("content"),_int(e.get("order",e.get("insertion_order",100)),-100000,100000),depth,None if e.get("constant") else keys)
-            if entry["text"]: pieces.append(entry)
+            if secondary:
+                entry.update(secondary=secondary,secondary_logic=logic)
+            if entry["text"].strip():
+                pieces.append(entry)
+                if len(entry["text"])>BUDGET: notes.add(tag+"：规范化全文保留，原文长度超过每次生成预算，不截断注入；宏替换后仍超限则整条跳过")
+            else: skip(tag,"正文为空")
         return sorted(pieces,key=lambda x:x["order"])
     card=None
     if kind=="card":
@@ -121,11 +160,11 @@ def convert(kind, source, group=0):
         name=_text(d.get("name"),80)
         parts=[]
         for key,title in (("description","描述"),("personality","性格"),("scenario","背景")):
-            val=_text(d.get(key,""))
+            val=_text(d.get(key,""),MAX_PERSONA)
             if val: macros(val);parts.append(f"{title}：{val}")
         persona="\n".join(parts)
-        if not name or not persona or len(persona)>12000:
-            raise ValueError("需要角色名与有效设定（合计最多 12000 字符）")
+        if not name or not persona or len(persona)>MAX_PERSONA:
+            raise ValueError(f"需要角色名与有效设定（合计最多 {MAX_PERSONA} 字符）")
         card={"name":name,"persona":persona}
         entries=book(_obj(d["character_book"])) if d.get("character_book") else []
     elif kind=="book":
@@ -139,7 +178,7 @@ def convert(kind, source, group=0):
             ident=_text(p.get("identifier"),160)
             if not ident or ident in by_id: raise ValueError("预设片段标识为空或重复")
             by_id[ident]=p
-        groups=_list(obj.get("prompt_order",[]))
+        groups=_list(obj.get("prompt_order",[]),MAX_GROUPS)
         if groups:
             if group>=len(groups):raise ValueError("排序组序号不存在")
             order=_list(_obj(groups[group]).get("order"))
@@ -163,7 +202,10 @@ def convert(kind, source, group=0):
             entries.append(piece(p["content"],idx,_int(p.get("injection_depth",4),0,100) if pos else None))
     else: raise ValueError("未知导入类型")
     if not card and not entries: notes.add("没有可导入的启用片段；请调整源文件后重新预览")
-    return dict(card=card,entries=entries,notes=sorted(notes),budget=BUDGET,applicable=bool(card or entries))
+    notes.update(f"{k}：未导入（{n} 条）" for k,n in ignored_fields.items())
+    return dict(card=card,entries=entries,notes=sorted(notes),budget=BUDGET,applicable=bool(card or entries),
+                summary={"book_total":book_total,"book_accepted":book_total-sum(skips.values()),"skipped":dict(skips),
+                         "entries_over_budget":sum(len(e["text"])>BUDGET for e in entries)})
 
 def decorate(db, person, name, world, messages):
     """Only receive this person's already-visible history. Never query other mail."""
@@ -174,9 +216,14 @@ def decorate(db, person, name, world, messages):
     for _,data in rows:
         resource=json.loads(data); available=resource["budget"]
         for entry in resource["entries"]:
-            if entry["keys"] is not None and not any(k.casefold() in visible for k in entry["keys"]):continue
             text=expand(entry["text"],name,world)
             if not text or len(text)>min(remaining,available): continue
+            if entry["keys"] is not None and not any(k.casefold() in visible for k in entry["keys"]):continue
+            if entry.get("secondary"):
+                matches=[k.casefold() in visible for k in entry["secondary"]]
+                logic=entry.get("secondary_logic")
+                allowed={0:any(matches),1:not all(matches),2:not any(matches),3:all(matches)}.get(logic,False)
+                if not allowed:continue
             remaining-=len(text);available-=len(text)
             depth=entry["depth"]
             # Even depth zero cannot place imported text after the current original.

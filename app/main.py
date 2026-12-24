@@ -20,6 +20,8 @@ from .backup import install_backups
 from .providers import (profiles, providers, bindings, effective, routes, queued_routes, bind, bound,
                         base_url as checked_url)
 
+from .creative import MAX_PERSONA
+
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
 
@@ -35,7 +37,7 @@ class World(BaseModel):
 class Person(BaseModel):
     world: int
     name: Name
-    persona: Body
+    persona: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_PERSONA)]
 
 
 class WorldEdit(BaseModel):

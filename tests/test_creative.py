@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from app.main import make_app
-from app.creative import enrich_context, convert
+from app.creative import enrich_context, convert, MAX_BYTES, MAX_PERSONA, MAX_ENTRIES, MAX_KEYS, MAX_KEY_LENGTH, assets
 
 class Creative(unittest.TestCase):
     def setUp(self):
@@ -66,9 +66,80 @@ class Creative(unittest.TestCase):
         self.assertEqual(self.c.post(f"/api/creative/{p}/remove/preset",json={}).status_code,200)
         with self.app.state.engine.connect() as conn:self.assertEqual(enrich_context(conn,p,msgs),msgs)
     def test_invalid_oversize_or_ambiguous_json_rejected(self):
-        for src in ('{"name":"A","name":"B"}', '[]','{"entries":NaN}',"["*2000+"]"*2000, "x"*262145):
+        for src in ('{"name":"A","name":"B"}', '[]','{"entries":NaN}',"["*2000+"]"*2000, "x"*(MAX_BYTES+1)):
             with self.assertRaises(ValueError):convert("book",src)
         for d in ({"entries":[{"keys":[],"content":"never"}]},
                   {"entries":[{"keys":["x"],"content":"never","use_regex":True}]}):
             skipped=convert("book",json.dumps(d))
             self.assertFalse(skipped["applicable"]);self.assertTrue(skipped["notes"])
+
+    def test_large_card_edit_and_book_without_expanding_runtime_budget(self):
+        desc="D"*15155
+        scenario="S"*1042
+        d=self.payload("card",{"name":"Large","description":desc,"scenario":scenario},self.east)
+        p=self.commit(d)
+        prior=next(x for x in self.c.get("/api/catalog").json()["people"] if x["id"]==p)
+        self.assertEqual(prior["persona"],"描述："+desc+"\n背景："+scenario)
+        before={k:prior[k] for k in ("name","world","persona")}
+        self.assertEqual(self.c.post(f"/api/people/{p}",json={"before":before,"value":{**before,"name":"Edited"}}).status_code,200)
+        self.assertEqual(self.c.post(f"/api/people/{p}",json={"before":{**before,"name":"Edited"},"value":{**before,"persona":"x"*(MAX_PERSONA+1)}}).status_code,422)
+        base={"constant":True,"content":"a"*3000}
+        entries=[{"key":["K"*195+str(i) for i in range(163)],"content":"match","order":-2},
+                 {"constant":True,"content":"B"*8402,"order":-1},
+                 {"constant":True,"content":" C "*1000,"order":0},
+                 {"key":["K"],"content":"never conditional","selective":True,"keysecondary":["missing"]}]
+        entries.extend(base.copy() for _ in range(316))
+        src={"entries":entries}
+        d=self.payload("book",src,self.east,p)
+        self.assertGreater(len(d["source"].encode()),262144)
+        # Fit just below the 1 MiB bound; full content is persisted.
+        self.assertLess(len(d["source"].encode()),MAX_BYTES)
+        pv=self.c.post("/api/creative/preview",json=d)
+        self.assertEqual(pv.status_code,200)
+        plan=pv.json()
+        self.assertEqual(plan["summary"]["book_total"],320)
+        self.assertEqual(plan["summary"]["book_accepted"],320)
+        self.assertEqual(plan["summary"]["entries_over_budget"],1)
+        self.assertEqual(len(plan["entries"][0]["keys"]),163)
+        self.assertEqual(plan["entries"][1]["text"],"B"*8402)
+        self.assertEqual(plan["entries"][2]["text"]," C "*1000)
+        self.commit(d)
+        msgs=[{"role":"system","content":"Base"},{"role":"user","content":"K"}]
+        with self.app.state.engine.connect() as conn:
+            stored=json.loads(conn.execute(assets.select().where(assets.c.person==p)).one().data)["entries"]
+            self.assertEqual(stored,plan["entries"])
+            out=enrich_context(conn,p,msgs)
+        self.assertEqual(out[0],msgs[0]);self.assertEqual(out[-1],msgs[-1])
+        text="".join(x["content"].split("\n",1)[1] for x in out[1:-1])
+        self.assertNotIn("B",text);self.assertNotIn("never conditional",text)
+        self.assertLessEqual(len(text.replace("\n","")),6000)
+        for bad in ({"entries":[base]*(MAX_ENTRIES+1)},
+                    {"entries":[{"key":["x"]*(MAX_KEYS+1),"content":"x"}]},
+                    {"entries":[{"key":["x"*(MAX_KEY_LENGTH+1)],"content":"x"}]}):
+            with self.assertRaises(ValueError):convert("book",json.dumps(bad))
+
+    def test_explicit_unsupported_activation_never_broadens(self):
+        entries=[{"key":["trigger"],"content":"excluded","characterFilter":{"names":["Another"]}},
+                 {"key":["trigger"],"content":"excluded","caseSensitive":True},
+                 {"key":["trigger"],"content":"excluded","matchWholeWords":True},
+                 {"key":["trigger"],"content":"excluded","scanDepth":0},
+                 {"key":["trigger"],"content":"excluded","scanDepth":3},
+                 {"key":["trigger"],"content":"excluded","selective":True,"keysecondary":["other"],"selectiveLogic":99},
+                 {"key":["trigger"],"content":"excluded","probability":0},
+                 {"key":["trigger"],"content":"kept","scanDepth":None,"caseSensitive":None,"matchWholeWords":None}]
+        p=convert("book",json.dumps({"entries":entries}))
+        self.assertEqual(p["summary"]["book_accepted"],1)
+        self.assertEqual(sum(p["summary"]["skipped"].values()),7)
+        self.assertEqual(p["entries"][0]["text"],"kept")
+
+    def test_four_secondary_modes(self):
+        p=self.commit(self.payload("card",{"name":"Jin","description":"Test"},self.east))
+        entries=[{"key":["primary"],"keysecondary":["red","blue"],"selective":True,"selectiveLogic":i,
+                  "content":"mode"+str(i)} for i in range(4)]
+        self.commit(self.payload("book",{"entries":entries},self.east,p))
+        for text,want in (("primary",["mode1","mode2"]),("primary red",["mode0","mode1"]),
+                          ("primary red blue",["mode0","mode3"]),("red blue",[])):
+            msgs=[{"role":"system","content":"Base"},{"role":"user","content":text}]
+            with self.app.state.engine.connect() as conn: out=enrich_context(conn,p,msgs)
+            got=[word for word in ("mode0","mode1","mode2","mode3") if any(word in m["content"] for m in out[1:-1])]
+            self.assertEqual(got,want)

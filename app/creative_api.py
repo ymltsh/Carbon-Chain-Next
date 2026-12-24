@@ -10,7 +10,7 @@ from sqlalchemy.dialects.sqlite import insert
 import json
 
 from .db import schema
-from .creative import MAX_BYTES, assets, convert, expand
+from .creative import MAX_BYTES, MAX_PERSONA, BUDGET, assets, convert, expand
 from .post import worlds, people
 
 receipts=Table("creative_receipts", schema, Column("request", String, primary_key=True),
@@ -20,7 +20,7 @@ class Source(BaseModel):
     kind: Literal["card","book","preset"]
     source: str = Field(min_length=2,max_length=MAX_BYTES)
     group: int = Field(default=0,ge=0,lt=200)
-    budget: int = Field(default=6000,ge=0,le=6000)
+    budget: int = Field(default=BUDGET,ge=0,le=BUDGET)
     world: int = Field(gt=0)
     person: int | None = Field(default=None,gt=0)
 
@@ -41,7 +41,7 @@ def plan(db, data):
         raise HTTPException(422,str(e)[:160] if type(e) is ValueError else "JSON 输入无效") from None
     if result["card"]:
         card=result["card"];card["persona"]=expand(card["persona"],card["name"],world.name)
-        if len(card["persona"])>12000:raise HTTPException(422,"展开宏后角色设定超过 12000 字符")
+        if len(card["persona"])>MAX_PERSONA:raise HTTPException(422,f"展开宏后角色设定超过 {MAX_PERSONA} 字符")
     result["budget"]=data.budget
     return result
 

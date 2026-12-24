@@ -194,7 +194,7 @@ onUnmounted(()=>clearInterval(timer))
  <template v-if="mode!=='写信'">
  <label>名称<input required maxlength="80" v-model.trim="name"/></label>
  <template v-if="worldForm"><label>世界内语言<input required maxlength="80" v-model.trim="language"/></label><label>实际书写语言<input required maxlength="80" v-model.trim="render"/></label></template>
- <label>{{worldForm?'世界背景':'人物设定'}}<textarea required maxlength="12000" v-model.trim="notes" rows="5"/></label>
+ <label>{{worldForm?'世界背景':'人物设定'}}<textarea required :maxlength="worldForm?12000:24000" v-model.trim="notes" rows="5"/></label>
  <label v-if="worldForm">我在此世界的公开身份（可选）<textarea maxlength="12000" v-model="identity" rows="2"/></label>
  <p v-if="existingForm" class="hint">修改将用于尚未开始生成的回信。已寄原文与已生成回信保持不变。</p>
  </template>
