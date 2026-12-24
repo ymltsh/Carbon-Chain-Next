@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import shutil
@@ -9,15 +10,15 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.backup import new_snapshot, restore_snapshot
 from app.main import make_app
-from app.post import database, worlds
-from app.providers import providers
+from app.post import database, worlds, people, letters, step
+from app.providers import providers, profiles, bind
 from app.runtime import local_settings
 
 ORIGIN="http://127.0.0.1:8765"
@@ -54,6 +55,34 @@ class Operations(unittest.TestCase):
                 with self.assertRaises(ValueError):restore_snapshot(snapshot,root/"invalid")
             finally:engine.dispose()
 
+    def test_restored_queue_never_reuses_old_env_profile(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"NEXT_MODEL":"fixture","NEXT_API_KEY":"fake-key",
+                "NEXT_BASE_URL":"http://127.0.0.1:1/v1"},clear=True):
+            root=Path(tmp);live=root/"live";live.mkdir()
+            (live/"tls").mkdir();(live/"tls"/"fixture.pem").write_text("synthetic-certificate-marker")
+            (live/"runtime.json").write_text("synthetic-password-marker")
+            engine=database(live/"post.db")
+            try:
+                with engine.begin() as db:
+                    w=db.execute(worlds.insert().values(name="W",lore="fixture",language="X",render="English")).lastrowid
+                    person=db.execute(people.insert().values(world=w,name="P",persona="fixture")).lastrowid
+                    ident=db.execute(letters.insert().values(person=person,body="Original synthetic",sent=1,due=1,status="queued")).lastrowid
+                    bind(db,ident,profiles(db)["env"])
+                snapshot=root/"snapshot";new_snapshot(live,snapshot)
+                self.assertEqual({p.name for p in snapshot.iterdir()},{"manifest.json","post.db"})
+                restored=root/"recovered";restore_snapshot(snapshot,restored)
+                copy=database(restored/"post.db")
+                try:
+                    model=AsyncMock()
+                    with patch("app.post.compose",model):asyncio.run(step(copy,0))
+                    model.assert_not_awaited()
+                    with copy.connect() as db:
+                        row=db.execute(select(letters)).one()
+                        self.assertEqual((row.body,row.status),("Original synthetic","paused_provider"))
+                    with engine.connect() as db:self.assertEqual(db.scalar(select(letters.c.status)),"queued")
+                finally:copy.dispose()
+            finally:engine.dispose()
+
     def test_runtime_defaults_and_private_lan(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{},clear=True):
             root=Path(tmp)
@@ -84,6 +113,9 @@ class Operations(unittest.TestCase):
             with patch.dict(os.environ,{"NEXT_DATA":str(data)},clear=True):
                 with TestClient(make_app(),base_url=ORIGIN,headers={"origin":ORIGIN}) as c:
                     mailbox=c.get("/api/catalog").json()["mailbox"];c.headers["X-Mailbox-ID"]=mailbox
+                    invalid=c.post("/api/runtime",json=dict(revision="initial",host="127.0.0.1",port=port,delay=2,https=True,
+                        certificate="not-a-certificate",private_key="not-a-key",password="synthetic-test-only"))
+                    self.assertEqual(invalid.status_code,422)
                     result=c.post("/api/runtime",json=dict(revision="initial",host="127.0.0.1",port=port,delay=2,https=True,
                         certificate=source.read_text(),private_key=key.read_text(),password="synthetic-test-only"))
                     self.assertEqual(result.status_code,200,result.text)
@@ -102,7 +134,10 @@ class Operations(unittest.TestCase):
                                 if c.get("/api/catalog").status_code==401:break
                             except httpx.RequestError:time.sleep(.05)
                         else:raise AssertionError("TLS test server not ready")
+                        with httpx.Client(base_url=origin,trust_env=False,timeout=2) as untrusted:
+                            with self.assertRaises(httpx.ConnectError):untrusted.get("/api/catalog")
                         auth=("carbon","synthetic-test-only")
+                        self.assertEqual(c.get("/api/catalog",auth=("carbon","wrong")).status_code,401)
                         cat=c.get("/api/catalog",auth=auth)
                         self.assertEqual((cat.status_code,cat.json()["mailbox"],cat.json()["delay"]),(200,mailbox,2))
                         self.assertEqual(c.get("/api/catalog",headers={"Host":"localhost"},auth=auth).status_code,403)
