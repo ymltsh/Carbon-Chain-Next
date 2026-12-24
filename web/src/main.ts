@@ -1,4 +1,6 @@
 import {createApp} from 'vue'
 import App from './App.vue'
+import {ui,applyThemeTokens} from './uiTheme'
 import './style.css'
-createApp(App).mount('#app')
+applyThemeTokens(false)
+createApp(App).use(ui).mount('#app')

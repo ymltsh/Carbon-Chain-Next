@@ -135,6 +135,7 @@ async function submit(){
 function review(id:number,letter:number,body:string){if(page.value==='mail')study.value?.review(id,letter,body)}
 </script>
 <template>
+ <v-app :theme="dark?'ccnDark':'ccnLight'">
  <MailSurface v-if="page==='mail'" :mailbox="mailbox" :dark="dark" :mobile-pane="mobilePane" :is-unread="isUnread" :unread-count="unreadCount" :study-enabled="studyEnabled" :route-warning="routeWarning" :href="href" @navigate="navigate" @toggle-theme="toggleTheme" @select-world="switchWorld" @select-person="choose" @open-letter="openLetter" @back="backToList" @flip="pageFlip" @compose="compose" @review="review"/>
  <ConsoleSurface v-else :page="page" :section="section" :href="href" :catalog="catalog" :world="adminWorld" :person="adminPerson" :api="writeAwareApi" :dark="dark" :locked="locked" :ready="ready" :busy="busy" :error="error" :route-warning="routeWarning" :notice="adminMessage" :mailbox-warning="mailboxWarning" @navigate="navigate" @toggle-theme="toggleTheme" @select-world="selectAdminWorld" @select-person="selectAdminPerson" @changed="changed" @imported="imported" @open-mailbox="openMailbox" @available="setStudyAvailable" @initialize="initialize" @refresh="updateCatalog().catch(()=>{})"/>
  <!-- The communication editor and review are not mounted in the console. -->
@@ -147,8 +148,9 @@ function review(id:number,letter:number,body:string){if(page.value==='mail')stud
    <p v-if="draft?.notice" role="alert">{{draft.notice}}</p>
    <p v-else-if="draft?.stored" class="hint" role="status">此草稿已保存在当前浏览器。</p>
    <p class="hint" v-if="!canSend">暂时无法寄出。你可以稍后继续写。</p>
-   <div class="dialog-actions"><small v-if="draft">{{draft.body.length}} / 12000</small><button class="outline" type="button" @click="editor?.close()">稍后再写</button><button type="submit" class="primary" :disabled="busy||locked||!canSend">寄出信件</button></div>
+   <div class="dialog-actions"><small v-if="draft">{{draft.body.length}} / 12000</small><v-btn variant="outlined" class="outline" type="button" @click="editor?.close()">稍后再写</v-btn><v-btn type="submit" color="primary" :disabled="busy||locked||!canSend">寄出信件</v-btn></div>
   </form></dialog>
   <LetterStudy v-if="ready" ref="study" :api="api" @available="setStudyAvailable"/>
  </template>
+ </v-app>
 </template>

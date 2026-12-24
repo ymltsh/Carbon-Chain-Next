@@ -1,92 +1,85 @@
 <script setup lang="ts">
 import {computed} from 'vue'
-import {ArrowRight,SlidersHorizontal,BookOpen,Files,BrainCircuit,CheckCircle2,AlertCircle} from 'lucide-vue-next'
+import {ChevronRight,Globe2,Users,Server,SlidersHorizontal,CheckCircle2,AlertCircle,Plus} from 'lucide-vue-next'
 import type {World,Person} from './useMailbox'
 import type {Page} from './workspaceRoute'
 const props=defineProps<{catalog:{worlds:World[];people:Person[];configured:boolean;delay:number}}>()
 const emit=defineEmits<{navigate:[page:Page,section?:string]}>()
 const configuredPeople=computed(()=>props.catalog.people.filter(p=>p.configured).length)
-const shortcuts=[{id:'creative',title:'创作资源',description:'导入角色卡、世界书与预设',icon:Files},{id:'autonomy',title:'自主笔友',description:'自主活动、计划和角色记忆',icon:BrainCircuit},{id:'runtime',title:'服务设置',description:'启动、安全与本地备份',icon:SlidersHorizontal},{id:'study',title:'学习设置',description:'管理信件复盘和指导模型',icon:BookOpen}] as const
+const delayText=computed(()=>props.catalog.delay>=3600?Math.round(props.catalog.delay/3600*10)/10+' 小时':props.catalog.delay>=60?Math.round(props.catalog.delay/60*10)/10+' 分钟':props.catalog.delay+' 秒')
+const empty=computed(()=>!props.catalog.worlds.length||!props.catalog.people.length)
 </script>
 <template>
 <section class="console-overview" aria-label="控制台概览">
- <header class="workspace-title"><h1>概览</h1><p>管理世界、笔友和模型，查看通信准备情况。</p></header>
- <div class="workspace-card overview-metrics" aria-label="当前信箱统计">
-  <section class="overview-stat">
-   <div class="stat-head"><h2>世界</h2></div>
-   <strong>{{catalog.worlds.length}}</strong>
-   <button class="quiet" type="button" @click="emit('navigate','people')">管理世界 <ArrowRight :size="16"/></button>
-  </section>
-  <section class="overview-stat">
-   <div class="stat-head"><h2>笔友</h2></div>
-   <strong>{{catalog.people.length}}</strong><small>{{configuredPeople}} 位已配置回信目标</small>
-   <button class="quiet" type="button" @click="emit('navigate','people')">管理笔友 <ArrowRight :size="16"/></button>
-  </section>
-  <section class="overview-stat">
-   <div class="stat-head"><h2>全局默认模型</h2></div>
-   <div class="model-state" :class="catalog.configured?'configured':'unconfigured'"><CheckCircle2 v-if="catalog.configured" :size="18"/><AlertCircle v-else :size="18"/><strong>{{catalog.configured?'已配置':'未配置'}}</strong></div>
-   <small>笔友也可指定独立的回信目标</small>
-   <button class="quiet" type="button" @click="emit('navigate','models','connections')">模型配置 <ArrowRight :size="16"/></button>
-  </section>
- </div>
- <div class="overview-lower">
-  <section class="workspace-card setup-card">
-   <h2>通信准备</h2><p class="hint">建立一个世界与笔友，再为其选择回信模型；各项设置可以稍后完成。</p>
-   <ol class="setup-list">
-    <li>
-     <span class="step-marker" :class="{done:catalog.worlds.length}"><CheckCircle2 v-if="catalog.worlds.length" :size="18"/><span v-else>1</span></span>
-     <div><h3>建立世界</h3><p class="hint">{{catalog.worlds.length?'已有 '+catalog.worlds.length+' 个世界':'添加世界背景、语言与身份。'}}</p></div>
-     <button class="outline" type="button" @click="emit('navigate','people')">{{catalog.worlds.length?'管理':'创建'}}</button>
-    </li>
-    <li>
-     <span class="step-marker" :class="{done:catalog.people.length}"><CheckCircle2 v-if="catalog.people.length" :size="18"/><span v-else>2</span></span>
-     <div><h3>添加笔友</h3><p class="hint">{{catalog.people.length?'已有 '+catalog.people.length+' 位笔友':'创建人物设定，或导入角色卡。'}}</p></div>
-     <button class="outline" type="button" @click="emit('navigate','people')">{{catalog.people.length?'管理':'添加'}}</button>
-    </li>
-    <li>
-     <span class="step-marker" :class="{done:configuredPeople>0}"><CheckCircle2 v-if="configuredPeople>0" :size="18"/><span v-else>3</span></span>
-     <div><h3>选择回信目标</h3><p class="hint">{{configuredPeople?configuredPeople+' 位笔友的回信目标已配置。':catalog.configured?'已配置全局模型，可为笔友选择投递目标。':'配置模型连接与适用范围。'}}</p></div>
-     <button class="outline" type="button" @click="emit('navigate','models',catalog.configured?'routing':'connections')">配置</button>
-    </li>
-   </ol>
-  </section>
-  <section class="workspace-card shortcuts-card">
-   <h2>其他管理</h2><p class="hint">打开相应工作区。</p>
-   <div class="overview-shortcuts">
-    <button v-for="item in shortcuts" :key="item.id" class="quiet shortcut-row" type="button" @click="emit('navigate',item.id)">
-     <component :is="item.icon" :size="18"/><span class="shortcut-text"><strong>{{item.title}}</strong><small>{{item.description}}</small></span><ArrowRight :size="16"/>
-    </button>
-   </div>
-  </section>
- </div>
+ <header class="workspace-title overview-title">
+  <div><h1>概览</h1><p>管理世界、笔友与通信设置。</p></div>
+  <v-btn v-if="!empty" color="primary" @click="emit('navigate','people')"><Plus :size="18"/>管理世界与笔友</v-btn>
+ </header>
+ <section aria-labelledby="catalog-heading">
+  <div class="overview-heading"><h2 id="catalog-heading">{{empty?'通信准备':'世界与笔友'}}</h2><v-btn v-if="!empty" variant="text" class="quiet" @click="emit('navigate','people')">查看全部 <ChevronRight :size="16"/></v-btn></div>
+  <v-card v-if="empty" class="workspace-card overview-empty">
+   <span class="overview-icon"><Globe2 :size="24"/></span>
+   <div><h3>{{!catalog.worlds.length?'尚未创建世界或笔友':'尚未添加笔友'}}</h3><p>{{!catalog.worlds.length?'创建第一个世界，添加一位笔友，开始通信。':'在已有世界中创建一位笔友，或导入角色卡。'}}</p></div>
+   <v-btn color="primary" @click="emit('navigate','people')"><Plus :size="18"/>{{!catalog.worlds.length?'创建世界':'添加笔友'}}</v-btn>
+  </v-card>
+  <v-card v-else class="workspace-card overview-catalog">
+   <div class="catalog-summary"><strong>{{catalog.worlds.length}} 个世界</strong><span>·</span><strong>{{catalog.people.length}} 位笔友</strong><span>·</span><span>{{configuredPeople}} 位已配置回信目标</span></div>
+   <v-list density="comfortable" class="catalog-list">
+    <template v-for="w in catalog.worlds.slice(0,4)" :key="'w'+w.id">
+     <v-list-item :title="w.name" :subtitle="(catalog.people.filter(p=>p.world===w.id).length)+' 位笔友 · '+w.language">
+      <template #prepend><Globe2 :size="20" class="catalog-glyph"/></template>
+      <template #append><v-btn variant="text" class="quiet" @click="emit('navigate','people')">管理 <ChevronRight :size="16"/></v-btn></template>
+     </v-list-item>
+    </template>
+    <v-list-item v-for="p in catalog.people.slice(0,4)" :key="'p'+p.id" :title="p.name" :subtitle="catalog.worlds.find(w=>w.id===p.world)?.name||''">
+      <template #prepend><v-avatar color="surface-variant" size="32" class="catalog-avatar">{{p.name.slice(0,1)}}</v-avatar></template>
+      <template #append><v-chip :color="p.configured?'success':'warning'"><CheckCircle2 v-if="p.configured" :size="14"/><AlertCircle v-else :size="14"/>{{p.configured?'已配置':'待配置'}}</v-chip></template>
+    </v-list-item>
+   </v-list>
+  </v-card>
+ </section>
+ <section aria-labelledby="service-heading" class="overview-service">
+  <div class="overview-heading"><h2 id="service-heading">服务状态</h2></div>
+  <v-card class="workspace-card overview-status">
+   <v-list density="comfortable">
+    <v-list-item title="全局默认模型" :subtitle="configuredPeople+' 位笔友已配置回信目标'">
+     <template #prepend><Server class="catalog-glyph" :size="22"/></template>
+     <template #append>
+      <v-chip :color="catalog.configured?'success':'warning'"><CheckCircle2 v-if="catalog.configured" :size="14"/><AlertCircle v-else :size="14"/>{{catalog.configured?'已配置':'未配置'}}</v-chip>
+      <v-btn variant="text" class="overview-link" aria-label="模型配置" @click="emit('navigate','models',catalog.configured?'routing':'connections')"><ChevronRight :size="18"/></v-btn>
+     </template>
+    </v-list-item>
+    <v-divider/>
+    <v-list-item title="本地服务" :subtitle="'单程投递 '+delayText">
+     <template #prepend><SlidersHorizontal class="catalog-glyph" :size="22"/></template>
+     <template #append><v-btn variant="text" class="overview-link" aria-label="服务设置" @click="emit('navigate','runtime')"><ChevronRight :size="18"/></v-btn></template>
+    </v-list-item>
+   </v-list>
+  </v-card>
+ </section>
 </section>
 </template>
 <style scoped>
 .console-overview{min-width:0}
-.overview-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:0;overflow-wrap:anywhere}
-.overview-stat{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:16px 20px;gap:4px}
-.overview-stat+.overview-stat{border-inline-start:1px solid var(--line-soft)}
-.stat-head{margin-bottom:4px;color:var(--muted)}
-.stat-head h2{font-size:14px;line-height:1.5;font-weight:500;color:var(--muted)}
-.overview-stat>strong{font-size:28px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
-.model-state{display:flex;align-items:center;gap:8px;min-height:36px;flex-wrap:wrap}
-.model-state strong{font-size:20px}
-.model-state.configured{color:var(--text)}.model-state.configured svg{color:var(--primary)}
-.model-state.unconfigured{color:var(--accent)}
-.overview-stat>.quiet{margin-top:auto;margin-left:-8px;justify-content:flex-start}
-.overview-lower{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
-.setup-list{list-style:none;margin:12px 0 0;padding:0;display:grid}
-.setup-list li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line-soft)}
-.setup-list li>div{min-width:0}
-.setup-list li p{margin:4px 0 0}
-.step-marker{width:32px;height:32px;display:grid;place-items:center;color:var(--muted);background:var(--panel);border-radius:50%;font-weight:700;font-size:13px}
-.step-marker.done{background:var(--selected);color:var(--selected-ink)}
-.overview-shortcuts{display:grid;gap:2px;margin-top:12px}
-.shortcut-row{display:flex;text-align:left;justify-content:flex-start;padding:12px;gap:12px;color:var(--text);min-height:60px;border:0}
-.shortcut-row>svg{color:var(--muted)}
-.shortcut-text{display:grid;flex:1;min-width:0;gap:2px;overflow-wrap:anywhere}
-.shortcut-text small{font-weight:400}
-@media(max-width:920px){.overview-lower{grid-template-columns:1fr}}
-@media(max-width:620px){.overview-metrics{grid-template-columns:1fr;gap:0}.overview-stat{padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}.overview-stat+.overview-stat{border-inline-start:0;border-top:1px solid var(--line-soft)}.overview-stat .stat-head{grid-column:1;margin-bottom:0}.overview-stat>strong,.overview-stat>.model-state{grid-column:2;grid-row:1/3;align-self:center}.overview-stat>small{grid-column:1;grid-row:2}.overview-stat>.quiet{grid-column:1/-1;justify-self:start;margin-top:0;min-height:44px}.overview-lower{margin-top:16px}}
-@media(max-width:350px){.setup-list li{grid-template-columns:32px minmax(0,1fr)}.setup-list li>button{grid-column:2;justify-self:start}.model-state{gap:4px}.model-state strong{font-size:16px}}
+.overview-title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:32px}
+.overview-title p{margin-top:8px}
+.overview-heading{display:flex;align-items:center;justify-content:space-between;min-height:32px;gap:8px;margin-bottom:16px}
+.overview-heading h2{font-size:20px}
+.overview-empty{display:flex;align-items:center;gap:24px}
+.overview-empty>div{flex:1;min-width:0}.overview-empty p{color:var(--muted);margin:8px 0 0}
+.overview-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:var(--selected);color:var(--primary);flex:none}
+.overview-service{margin-top:32px}
+.overview-status,.overview-catalog{padding:0;overflow:hidden}
+.overview-status .v-list,.overview-catalog .v-list{padding:0}
+.overview-status .v-list-item,.overview-catalog .v-list-item{padding:16px 24px;min-height:72px;border-radius:0!important}
+.overview-catalog .v-list-item+.v-list-item{border-top:1px solid var(--line-soft)}
+.catalog-summary{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);padding:16px 24px;border-bottom:1px solid var(--line-soft)}
+.catalog-summary strong{color:var(--text)}
+.catalog-glyph{color:var(--primary);margin-right:16px;flex:none}.catalog-avatar{margin-right:16px}
+.overview-status .v-list-item-subtitle,.overview-catalog .v-list-item-subtitle{color:var(--muted);opacity:1;white-space:normal}
+.overview-status .v-list-item-title,.overview-catalog .v-list-item-title{white-space:normal!important;overflow-wrap:anywhere}
+.overview-link{width:44px;min-width:44px;padding:0}
+.overview-status .v-chip,.overview-catalog .v-chip{white-space:nowrap}
+@media(max-width:760px){.overview-empty{align-items:flex-start;gap:16px;flex-wrap:wrap}.overview-empty>div{flex-basis:calc(100% - 64px)}.overview-empty>.v-btn{margin-left:64px}.overview-status .v-list-item,.overview-catalog .v-list-item{padding:12px 16px}.catalog-summary{padding:16px}.catalog-glyph,.catalog-avatar{margin-right:8px}}
+@media(max-width:360px){.overview-empty>.v-btn{margin-left:0}.overview-status .v-list-item,.overview-catalog .v-list-item{padding-inline:8px}.overview-link{width:44px!important}.catalog-glyph,.catalog-avatar{margin-right:4px}.overview-status .v-chip,.overview-catalog .v-chip{padding-inline:4px}}
 </style>

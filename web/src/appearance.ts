@@ -1,12 +1,13 @@
 import {ref, computed, watch, onMounted, onUnmounted, type Ref} from 'vue'
 import type {Summary, Letter} from './useMailbox'
+import {applyThemeTokens} from './uiTheme'
 
 // Appearance is device-local. No mailbox content or credentials are kept here.
 export function useAppearance(){
  const preference=ref<'light'|'dark'|null>(null),systemDark=ref(false)
  let media:MediaQueryList|undefined
  const dark=computed(()=>preference.value===null?systemDark.value:preference.value==='dark')
- const apply=()=>{document.documentElement.dataset.theme=dark.value?'dark':'light'}
+ const apply=()=>applyThemeTokens(dark.value)
  const change=()=>{systemDark.value=!!media?.matches}
  onMounted(()=>{
   media=window.matchMedia('(prefers-color-scheme: dark)');change()

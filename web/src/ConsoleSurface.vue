@@ -47,8 +47,8 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
   </div>
   <div class="header-tools">
    <span v-if="ready" class="network-status console-status"><span class="status-dot" :class="{available:!locked&&!error}"></span>{{locked?'信箱已变更':error?'读取异常':'信箱已载入'}}</span>
-   <button class="outline return-mail" type="button" @click="navigate('mail')"><ArrowLeft :size="18"/>返回信箱</button>
-   <button type="button" class="icon-button" :aria-label="dark?'切换浅色主题':'切换深色主题'" :title="dark?'切换浅色主题':'切换深色主题'" @click="emit('toggleTheme')"><Sun v-if="dark" :size="18"/><Moon v-else :size="18"/></button>
+   <v-btn variant="text" class="return-mail" type="button" @click="navigate('mail')"><ArrowLeft :size="18"/>返回信箱</v-btn>
+   <v-btn variant="text" type="button" class="icon-button" :aria-label="dark?'切换浅色主题':'切换深色主题'" :title="dark?'切换浅色主题':'切换深色主题'" @click="emit('toggleTheme')"><Sun v-if="dark" :size="18"/><Moon v-else :size="18"/></v-btn>
   </div>
  </header>
  <div class="app-shell console-shell">
@@ -60,7 +60,7 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
    <p v-if="routeWarning" role="status" class="banner info">{{routeWarning}}</p>
    <p v-if="notice" role="status" class="banner console-notice">{{notice}}</p>
    <section v-if="!ready" class="initial-state" :aria-busy="busy">
-    <ShieldAlert :size="32" stroke-width="1.6"/><h1>{{busy?'正在连接本地服务…':'本地服务暂未连接'}}</h1><p>{{busy?'正在读取当前信箱配置。':'请检查服务是否已启动，再重试连接。'}}</p><button v-if="!busy" class="primary" type="button" @click="emit('initialize')"><RefreshCw :size="18"/>重试连接</button>
+    <ShieldAlert :size="32" stroke-width="1.6"/><h1>{{busy?'正在连接本地服务…':'本地服务暂未连接'}}</h1><p>{{busy?'正在读取当前信箱配置。':'请检查服务是否已启动，再重试连接。'}}</p><v-btn v-if="!busy" color="primary" type="button" @click="emit('initialize')"><RefreshCw :size="18"/>重试连接</v-btn>
    </section>
    <div v-else class="workspace-page" :inert="locked">
     <ConsoleOverview v-if="page==='overview'" :catalog="catalog" @navigate="navigate"/>
@@ -70,11 +70,11 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
     <StudySettings v-else-if="page==='study'" :api="api" @available="emit('available',$event)"/>
     <template v-else-if="page==='creative'||page==='autonomy'">
      <header class="workspace-title"><h1>{{page==='creative'?'创作资源':'自主笔友'}}</h1><p>{{page==='creative'?'管理当前世界的角色卡，以及当前笔友的世界书和预设。':'仅配置当前选中的笔友。查看计划与记录不会触发模型。'}}</p></header>
-     <div class="workspace-card scope-bar">
+     <v-card class="workspace-card scope-bar">
       <label>世界<select aria-label="工作区世界" :value="world" @change="emit('selectWorld',Number(($event.target as HTMLSelectElement).value))"><option value="0" disabled>选择世界</option><option v-for="w in catalog.worlds" :key="w.id" :value="w.id">{{w.name}}</option></select></label>
       <label>笔友<select aria-label="工作区笔友" :value="person" @change="emit('selectPerson',Number(($event.target as HTMLSelectElement).value))"><option value="0">请选择</option><option v-for="p in people" :key="p.id" :value="p.id">{{p.name}}</option></select></label>
-      <button v-if="pal" class="outline scope-open" type="button" @click="emit('openMailbox',pal.id)">打开此笔友信箱</button>
-     </div>
+      <v-btn v-if="pal" variant="outlined" class="scope-open" type="button" @click="emit('openMailbox',pal.id)">打开此笔友信箱</v-btn>
+     </v-card>
      <CreativeImport v-if="page==='creative'&&current" :key="catalog.mailbox+':'+world+':'+person" :api="api" :world="world" :person="person" :world-name="current.name" :person-name="pal?.name||''" @changed="emit('imported',$event)"/>
      <AutonomySettings v-else-if="page==='autonomy'&&pal" :key="catalog.mailbox+':'+person" :api="api" :person="person" :name="pal.name"/>
      <section v-else class="workspace-card simple-empty"><Users :size="32"/><p>{{page==='creative'?'请先选择或创建世界。':'请选择要管理的笔友。'}}</p><button type="button" class="outline" @click="navigate('people')">管理世界与笔友</button></section>
@@ -86,7 +86,7 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
 </template>
 <style scoped>
 .console-surface{min-width:0;min-height:100dvh}
-.console-header .console-badge{background:var(--panel);color:var(--text);padding:4px 8px;border-radius:5px;font-size:12px;font-weight:700;white-space:nowrap;margin-left:4px}
+.console-header .console-badge{background:transparent;color:var(--muted);padding:0 0 0 12px;border-left:1px solid var(--line-soft);font-size:14px;font-weight:400;white-space:nowrap;margin-left:4px}
 .console-header .return-mail{white-space:nowrap;background:transparent}
 .console-header .return-mail:hover{background:var(--panel)}
 .console-header .brand{flex:1}
