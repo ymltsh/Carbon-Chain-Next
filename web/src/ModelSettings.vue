@@ -172,12 +172,12 @@ onMounted(()=>run(refresh))
 <style scoped>
 .model-settings{min-width:0}
 .settings-card{border-color:var(--line);border-radius:var(--radius-card,12px);padding:24px;min-width:0;box-shadow:none;background:var(--surface)}
-.connection-grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
+.connection-grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;align-items:start}
 .connection-sources{padding:16px 8px}
 .connection-sources .section-head{padding:0 8px 8px;gap:4px}
 .connection-sources .section-head h2{font-size:16px}
 .section-head,.form-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.section-head h2,.route-head h2,.route-scope h2{font-size:18px;line-height:1.4;font-weight:650}
+.section-head h2,.route-head h2,.route-scope h2{font-size:20px;line-height:1.4;font-weight:700}
 .count{font-size:12px;color:var(--muted);margin-left:4px}
 .source-controls,.plain-fields{border:0;padding:0;margin:0;min-width:0}
 .source-list{padding:0}
@@ -193,13 +193,13 @@ onMounted(()=>run(refresh))
 .detail-head>div{min-width:0;flex:1}
 .detail-head p{margin-top:4px}
 .model-form,.route-group{max-width:640px;min-width:0}
-.form-group{padding:16px 0;border-bottom:1px solid var(--line);display:grid;gap:16px}
+.form-group{padding:12px 0;border-bottom:1px solid var(--line-soft);display:grid;gap:12px}
 .form-group h3{font-size:16px;line-height:1.4}
 .form-group label:not(.checkbox-label),.route-group label{display:block;min-width:0}
-.form-group label input,.route-group label select{margin-top:8px;min-width:0}
+.form-group label input,.route-group label select{margin-top:4px;min-width:0}
 .form-group .hint,.readonly-note{margin:0}
 .readonly-note{padding:16px 0}
-.form-actions{justify-content:flex-start;margin-top:16px}
+.form-actions{justify-content:flex-end;margin-top:16px}.model-settings .workspace-title{margin-bottom:16px}.model-settings .workspace-tabs{margin-bottom:16px}
 .form-actions :deep(.v-btn__content),.workspace-tabs :deep(.v-btn__content){gap:8px}
 .route-group{display:grid;gap:12px;border:0;border-bottom:1px solid var(--line);padding:20px 0;margin:0}
 .route-group:first-child{padding-top:0}

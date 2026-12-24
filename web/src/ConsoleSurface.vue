@@ -93,6 +93,7 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
 .console-header .header-tools{flex:none}
 .console-status{font-size:12px}.console-notice{background:var(--surface);color:var(--text)}.scope-open{grid-column:1/-1;justify-self:end}
 .console-shell main{min-width:0}
+@media(min-width:1000px){.scope-open{grid-column:3}}
 @media(max-width:760px){.console-header .brand-name{white-space:nowrap}.console-header .console-badge{margin-left:0}.console-header .return-mail{padding-inline:12px}.console-header .brand-mark{display:none}.console-header .header-tools{gap:2px}}
 @media(max-width:540px){.console-header .brand-name{display:none}.console-header .brand{gap:4px}.console-header .console-badge{padding-inline:8px}.console-header .return-mail{padding-inline:8px}}
 </style>
