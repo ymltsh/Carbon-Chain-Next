@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, func
 from sqlalchemy.exc import OperationalError
 from app.main import make_app
-from app.post import database, letters, mailbox, step
+from app.post import database, letters, mailbox, failures, step
 from app.agency import actors, events, plans
 from app.memory import notes, keywords, index_note, recall, normalized, terms
 from app.backup import new_snapshot, restore_snapshot
@@ -218,7 +218,9 @@ class MemoryMatrix(unittest.TestCase):
             self.assertEqual(counts(),(0,0,0,1))
         model.assert_awaited_once()
         with self.engine.connect() as db:
-            self.assertEqual(db.scalar(select(letters.c.status).where(letters.c.id==first)),"failed")
+            row=db.execute(select(letters.c.body,letters.c.status).where(letters.c.id==first)).one()
+            self.assertEqual(tuple(row),("Atomic fixture","failed"))
+            self.assertEqual(db.scalar(select(failures.c.category).where(failures.c.letter==first)),"interrupted")
             self.assertEqual(db.scalar(select(actors.c.spent).where(actors.c.person==p)),1)
         empty=self.add(p,"!")
         for _ in range(2):
@@ -232,12 +234,14 @@ class MemoryMatrix(unittest.TestCase):
         with self.engine.begin() as db:
             # Simulate pre-index schema in this throwaway database only.
             db.exec_driver_sql("DROP TABLE actor_note_terms")
+            db.exec_driver_sql("DROP INDEX actor_notes_recent")
         count=None
         for _ in range(2):
             self.engine.dispose();self.engine=database(self.path/"post.db");self.addCleanup(self.engine.dispose)
             self.assertIn(older,[r.id for r in self.recalled(p,"rareoldmemory")])
             with self.engine.connect() as db:
                 n=db.scalar(select(func.count()).select_from(keywords))
+                self.assertIn("actor_notes_recent",[r[1] for r in db.exec_driver_sql("PRAGMA index_list(actor_notes)")])
                 if count is None:count=n
                 self.assertEqual(n,count)
         snap=self.root/"snapshot";restored=self.root/"restored"
@@ -274,14 +278,15 @@ class MemoryMatrix(unittest.TestCase):
             db.execute(letters.update().where(letters.c.id==paused).values(status="paused_provider"))
         self.send(p,"normal second");self.run_step(normal)
         self.configure(p)
-        msgs=self.decide(p,"actual memory",memories=[{"kind":"experienced","text":"realepisode"}],
+        msgs=self.decide(p,"actual memory",memories=[{"kind":"experienced","text":"realepisode"},
+                         {"kind":"heard","text":"heardepisode"},{"kind":"inferred","text":"inferredepisode"}],
                          diary="diarysecret",state="statesecret")
         for packet in (normal.await_args.args[0],msgs,self.wake(p,"plan","ordinary"),self.wake(p,"heartbeat")):
             for forbidden in ("futuresecret","pausedsecret","reviewsecret","booksecret"):
                 self.assertNotIn(forbidden,str(packet))
         with self.engine.connect() as db:
             before=db.scalar(select(func.count()).select_from(events))
-            self.assertEqual(db.scalars(select(keywords.c.term)).all(),["realepisode"])
+            self.assertEqual(set(db.scalars(select(keywords.c.term))),{"realepisode","heardepisode","inferredepisode"})
         forbidden_model=AsyncMock(side_effect=AssertionError("debug must not call model"))
         with patch("app.post.compose",forbidden_model):
             self.info(p);self.info(p);forbidden_model.assert_not_called()
