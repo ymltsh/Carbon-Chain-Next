@@ -139,7 +139,7 @@ drafts 会调用 browser_config。新增 viewports 使用 360×800、390×844 �
 | 性能及本机部署 | 19c7d45 / 同环境 | 三规模信箱记忆，临时 TLS/备份 | 通过，初次性能基线 | PASS | [精确数据](docs/PERFORMANCE_DEPLOYMENT_QA.md) |
 | 实体目标机、真触屏 | 未连接 | 真实设备/其他局域网节点 | 无法实机取证 | BLOCKED | 浏览器触摸/视口模拟不等于硬件 |
 | 24 小时持续运行 | 本轮轻量验收 | 已做60秒实际回环+可控时钟 | 长跑未执行 | NOT RUN | [短时运行记录](docs/PERFORMANCE_DEPLOYMENT_QA.md#4-持续运行) |
-| 真实模型样本 | 获准 DeepSeek Flash | 仅合成资料，25次 HTTP200 | 中英召回3/3，无关误召回0/3；纯跨语言设计限制与角色体验偏差保留 | PASS（程序边界）/体验偏差 | [真实样本结果](docs/NEXTSTEP_QA.md#5-真实模型有限抽样) |
+| 真实模型样本 | 获准 DeepSeek Flash | 仅合成资料，27次 HTTP200 | 中英召回3/3，无关误召回0/3；实际指导API范围及缓存通过，纯跨语言设计限制与角色体验偏差保留 | PASS（程序边界）/体验偏差 | [真实样本结果](docs/NEXTSTEP_QA.md#5-真实模型有限抽样) |
 
 ## 开发与验收
 
