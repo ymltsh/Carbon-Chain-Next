@@ -10,12 +10,13 @@ function showSection(next:Section){localSection.value=next;emit('section',next)}
 const options=ref<any>(),form=ref({host:'127.0.0.1',port:8765,delay:1800,https:true,allow_http:false,password:'',clear_password:false})
 const chain=ref<File>(),key=ref<File>(),notice=ref(''),busy=ref(false),failed=ref(false),backupsLoaded=ref(false)
 watch(()=>form.value.https, enabled=>{if(!enabled){chain.value=undefined;key.value=undefined}})
+const lanHttp=computed(()=>!!options.value&&!options.value.active.https&&options.value.active.host!=='127.0.0.1'&&options.value.active.allow_http)
 const copies=ref<{id:string;created:string}[]>([]),chosen=ref('')
 function file(e:Event){return (e.target as HTMLInputElement).files?.[0]}
 async function loadRuntime(){
  const data=await props.api('runtime')
  options.value=data
- const s=data.saved.revision==='initial'?{...data.active,https:true}:data.saved
+ const s=data.saved.revision==='initial'?{...data.active,https:data.active.host==='127.0.0.1'||data.active.https}:data.saved
  form.value={host:s.host,port:s.port,delay:s.delay,https:s.https,allow_http:s.allow_http,password:'',clear_password:false}
 }
 async function loadBackups(){
@@ -29,6 +30,7 @@ async function run(fn:()=>Promise<void>){
 }
 async function save(){
  await run(async()=>{
+  if(lanHttp.value&&(chain.value||key.value))throw Error('请在服务器本机或通过 HTTPS 提供证书与私钥。')
   if((chain.value?.size||0)>131072||(key.value?.size||0)>65536)throw Error('证书或私钥文件过大。')
   await props.api('runtime',{...form.value,revision:options.value.saved.revision,
     certificate:chain.value?await chain.value.text():null,private_key:key.value?await key.value.text():null})
@@ -56,6 +58,7 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
   <button type="button" :class="{on:section==='startup'}" :aria-current="section==='startup'?'page':undefined" @click="showSection('startup')"><Settings2 :size="18"/>启动设置</button>
   <button type="button" :class="{on:section==='backups'}" :aria-current="section==='backups'?'page':undefined" @click="showSection('backups')"><Archive :size="18"/>本地备份</button>
  </nav>
+ <p v-if="lanHttp" class="workspace-card transport-warning" role="note"><strong>当前为可信局域网 HTTP。</strong> 服务设置与本地备份可正常使用；口令、信件及配置不加密。建议使用 HTTPS，不要求立即切换。</p>
  <section v-show="section==='startup'" class="startup-layout" aria-label="下次启动设置">
   <div v-if="!options" class="workspace-card load-state">
    <p>{{busy?'正在读取服务配置…':'未能读取服务配置。'}}</p><button v-if="!busy" type="button" class="outline" @click="run(loadRuntime)"><RefreshCw :size="16"/>重试</button>
@@ -72,7 +75,7 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
     <p v-if="options.overrides.length" class="effective-value">启动环境优先：{{options.overrides.join('、')}}。这些变量仍会覆盖相应的保存值。</p>
    </section>
    <form @submit.prevent="save" class="startup-form">
-    <p class="hint form-intro">首次配置请在服务器本机打开。局域网推荐 HTTPS；更换监听地址、证书、口令或延迟后，请手动重启服务。</p>
+    <p class="hint form-intro">局域网推荐 HTTPS；已明确允许的可信局域网 HTTP 也可管理设置。更换监听地址、证书、口令或延迟后，请手动重启服务。</p>
     <fieldset class="workspace-card" :disabled="busy||!options">
      <legend class="sr-only">网络与投递</legend>
      <div class="section-head"><Network :size="18"/><div><h2>网络与投递</h2><p class="hint">仅在下次手动重启后应用。</p></div></div>
@@ -84,8 +87,11 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
      <div class="section-head"><ShieldCheck :size="18"/><div><h2>传输安全</h2><p class="hint">配置 HTTPS 及证书文件。</p></div></div>
      <label class="checkbox-label"><input type="checkbox" v-model="form.https"/> 使用 HTTPS（推荐）</label>
      <template v-if="form.https">
-      <p class="hint">选择与你的访问地址匹配、客户端信任的证书。已有证书可留空保留；证书和未加密私钥须成对提供。</p>
-      <div class="field-grid"><label>PEM 证书链<input :key="options.saved.revision" type="file" @change="chain=file($event)"/></label><label>PEM 私钥<input :key="options.saved.revision" type="file" @change="key=file($event)"/></label></div>
+      <p v-if="lanHttp" class="hint">请勿通过明文网络上传 TLS 私钥。如需升级 HTTPS，在服务器设置 NEXT_CERT 和 NEXT_KEY 指向本地证书与私钥后重启；也可停服后使用服务器回环地址配置。已有服务器证书可在下次启动复用。</p>
+      <template v-else>
+       <p class="hint">选择与你的访问地址匹配、客户端信任的证书。已有证书可留空保留；证书和未加密私钥须成对提供。</p>
+       <div class="field-grid"><label>PEM 证书链<input :key="options.saved.revision" type="file" @change="chain=file($event)"/></label><label>PEM 私钥<input :key="options.saved.revision" type="file" @change="key=file($event)"/></label></div>
+      </template>
      </template>
      <label v-if="!form.https && form.host!=='127.0.0.1'" class="checkbox-label"><input type="checkbox" v-model="form.allow_http"/> 我确认仅在可信隔离网络使用明文 HTTP（口令和信件均不加密）</label>
     </fieldset>
@@ -124,6 +130,7 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
 <style scoped>
 .runtime-settings{max-width:100%;min-width:0}
 .runtime-settings .workspace-title p{margin-top:4px}
+.transport-warning{margin:0 0 12px;line-height:1.6;color:var(--text);overflow-wrap:anywhere}
 .startup-layout,.startup-form{display:grid;gap:12px}
 .startup-layout .workspace-card{margin:0}
 .startup-layout fieldset{margin:0;min-width:0}

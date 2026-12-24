@@ -1,4 +1,4 @@
-"""Startup policy and local-only staging of changes for the next restart."""
+"""Startup policy and staging of changes for the next restart."""
 import ipaddress
 import json
 import os
@@ -88,13 +88,20 @@ class Setup(BaseModel):
 
 
 def require_private(req, active):
-    if active.host!="127.0.0.1" and req.url.scheme!="https":
-        raise HTTPException(403,"请从服务器本机或通过 HTTPS 管理服务设置和备份。")
+    # Startup validation already restricts the listener to loopback/private IPv4
+    # and requires a password for LAN. Only the active, explicitly accepted
+    # cleartext policy authorizes HTTP, never form data or a forwarded header.
+    if active.host=="127.0.0.1" or (active.cert and req.url.scheme=="https"):
+        return
+    if active.allow_http and not active.cert and req.url.scheme=="http":
+        return
+    raise HTTPException(403,"请从服务器本机、HTTPS 或明确启用的可信局域网 HTTP 管理服务设置和备份。")
 
 
 def install_runtime(app,root,active):
     @app.get("/api/runtime")
-    def info():
+    def info(req:Request):
+        require_private(req,active)
         saved=load_saved(root)
         return {"active":active.public(),"saved":{k:saved[k] for k in ("host","port","delay","https","allow_http","revision")},
                 "has_saved_password":bool(saved["password"]),"has_saved_cert":bool(saved["cert_id"]),
@@ -107,6 +114,8 @@ def install_runtime(app,root,active):
         if saved["revision"]!=v.revision:raise HTTPException(409,"其他标签页已保存，请重新打开。")
         secret=v.private_key.get_secret_value().strip() if v.private_key else ""
         pem=(v.certificate or "").strip()
+        if (secret or pem) and active.host!="127.0.0.1" and req.url.scheme!="https":
+            raise HTTPException(403,"请在服务器本机或通过 HTTPS 提供证书与私钥，或在服务器设置 NEXT_CERT/NEXT_KEY。")
         if bool(secret)!=bool(pem):raise HTTPException(422,"证书与私钥必须同时提供。")
         if pem and not v.https:raise HTTPException(422,"请先选择 HTTPS。")
         if v.clear_password and v.password:raise HTTPException(422,"请勿同时设置和清除口令。")
