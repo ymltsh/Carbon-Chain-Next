@@ -296,17 +296,17 @@ def make_app():
             db.execute(people.update().where(people.c.id==pid).values(name=v.value.name,persona=v.value.persona))
             return {"id":pid}
 
+    from .inbox import visible, needs_route, router as inbox_router
+
     @app.get("/api/letters/{person}")
     def inbox(person: int):
         with app.state.engine.connect() as db:
-            q = select(letters, failures.c.category.label("failure")).outerjoin(failures, failures.c.letter == letters.c.id).where(letters.c.person == person,
-                (letters.c.status != "incoming") | (letters.c.due <= int(time.time()))).order_by(letters.c.id)
+            q = select(letters, failures.c.category.label("failure")).outerjoin(failures, failures.c.letter == letters.c.id).where(visible(person,int(time.time()))).order_by(letters.c.id)
             # One route lookup per distinct profile, not a secret-bearing query per letter.
             destinations=dict((r.letter,(r.ref,r.revision)) for r in db.execute(select(queued_routes)
                 .join(letters,letters.c.id==queued_routes.c.letter).where(letters.c.person==person)))
             current={(p.ref,p.revision) for p in profiles(db).values() if p.ready}
-            return [{**x,"needs_route":not x["reply_to"] and x["status"] in ("queued","paused_provider","failed")
-                     and (x["status"]=="paused_provider" or destinations.get(x["id"]) not in current)} for x in db.execute(q).mappings()]
+            return [{**x,"needs_route":needs_route(x,destinations.get(x["id"]),current)} for x in db.execute(q).mappings()]
 
     @app.post("/api/letters")
     def send(v: Letter):
@@ -363,6 +363,8 @@ def make_app():
     app.include_router(agency_router)
     from .study import router as study_router
     app.include_router(study_router)
+
+    app.include_router(inbox_router)
 
     dist = Path(__file__).resolve().parents[1] / "web" / "dist"
     if dist.exists():

@@ -138,7 +138,7 @@ async def main():
                     print('PASS dropped response / reload / idempotent retry; clear only confirmed draft')
                     # Corrupt and legacy data must survive; quota/denial have explicit status.
                     await page.evaluate("k=>{localStorage.setItem(k,'{broken');localStorage.setItem('draft:1','legacy fixture')}",key)
-                    await page.reload();await open_letter()
+                    await page.reload();await page.get_by_role('button',name='One').click();await open_letter()
                     await expect(body).to_have_value('')
                     await body.fill('Still copyable')
                     await expect(page.get_by_text(re.compile('已存草稿无法读取'))).to_be_visible()

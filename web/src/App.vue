@@ -15,11 +15,15 @@ const world=ref(0), person=ref(0), busy=ref(false), error=ref(''), ready=ref(fal
 const worlds=computed(()=>catalog.value.worlds), current=computed(()=>worlds.value.find(w=>w.id===world.value))
 const people=computed(()=>catalog.value.people.filter(p=>p.world===world.value))
 const pal=computed(()=>people.value.find(p=>p.id===person.value))
-const letters=ref<Letter[]>([]), active=ref(0)
+type Summary=Omit<Letter,'body'>&{preview:string}
+const letters=ref<Summary[]>([]), active=ref(0), offset=ref(0), total=ref(0), pageSize=ref(50)
+const meta=ref<Summary>(), body=ref<{person:number;id:number;body:string}>()
+let pageTag='',tagKey='',pendingPage='',pendingDetail='',detailSeq=0
+const reading=computed(()=>body.value?.person===person.value&&body.value?.id===active.value?body.value.body:undefined)
 const drafts=new Map<string,Draft>()
 const draft=ref<Draft>(), locked=ref(false)
 const mailboxWarning='此地址已切换信箱，已暂停提交。当前草稿仍可复制；准备好后刷新以打开新信箱。'
-const selected=computed(()=>letters.value.find(l=>l.id===active.value))
+const selected=computed<Letter|undefined>(()=>meta.value&&reading.value!==undefined?{...meta.value,body:reading.value}:undefined)
 const editor=ref<HTMLDialogElement>(),mode=ref(''),name=ref(''),notes=ref(''),language=ref('大陆通用语'),render=ref('英语')
 const identity=ref(''), editingWorld=ref<World>(), editingPal=ref<Person>()
 const worldForm=computed(()=>mode.value==='新建世界'||mode.value==='编辑世界')
@@ -44,15 +48,17 @@ async function reroute(){
  }
 }
 const now=ref(Date.now()/1000)
-async function api(path:string,data?:object){
+async function api(path:string,data?:object,etag?:string){
  if(locked.value)throw Error(mailboxWarning)
  const headers:Record<string,string>={}
  if(catalog.value.mailbox)headers['X-Mailbox-ID']=catalog.value.mailbox
  if(data)headers['Content-Type']='application/json'
+ if(etag)headers['If-None-Match']=etag
  const res=await fetch('/api/'+path,{headers,method:data?'POST':'GET',body:data?JSON.stringify(data):undefined})
  if(res.headers.get('X-Mailbox-Changed')==='1'){
   locked.value=true;seq++;throw Error(mailboxWarning)
  }
+ if(res.status===304&&etag!==undefined)return null
  if(!res.ok){
   const problem=await res.json().catch(()=>null)
   throw Error(typeof problem?.detail==='string'?problem.detail:'请求失败（'+res.status+'），请检查输入和服务状态。')
@@ -61,15 +67,31 @@ async function api(path:string,data?:object){
  if(path==='catalog' && catalog.value.mailbox && value.mailbox!==catalog.value.mailbox){
   locked.value=true;seq++;throw Error(mailboxWarning)
  }
- return value
+ return etag===undefined?value:{...value,etag:res.headers.get('ETag')||''}
 }
 async function run(fn:()=>Promise<void>){
  if(busy.value)return
  busy.value=true;error.value=''
  try{await fn()}catch(e){error.value=String(e)}finally{busy.value=false}
 }
+// Tab-local navigation metadata only; drafts are still stored independently.
+function viewKey(id?:number){return 'inbox-view:'+catalog.value.mailbox+':'+(id??'current')}
+function rememberView(){
+ if(!person.value||locked.value)return
+ try{sessionStorage.setItem(viewKey(person.value),JSON.stringify({offset:offset.value,active:active.value}));sessionStorage.setItem(viewKey(),String(person.value))}catch{}
+}
+function restoreView(id:number){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(viewKey(id))||'null')
+  if(saved&&Number.isSafeInteger(saved.offset)&&saved.offset>=0&&saved.offset%50===0&&Number.isSafeInteger(saved.active)&&saved.active>=0){
+   offset.value=saved.offset;active.value=saved.active
+  }
+ }catch{}
+}
 function choose(id:number){
- person.value=id;active.value=0;letters.value=[]
+ person.value=id;active.value=0;letters.value=[];meta.value=undefined;body.value=undefined
+ offset.value=0;total.value=0;++seq;++detailSeq;pageTag=tagKey=pendingPage=pendingDetail=''
+ if(id){restoreView(id);rememberView()}
  const key=catalog.value.mailbox+':'+id
  if(id){
   let entry=drafts.get(key)
@@ -80,13 +102,43 @@ function choose(id:number){
 }
 function switchWorld(id:number){world.value=id;choose(people.value[0]?.id||0)}
 let seq=0
-async function refresh(){
+async function loadDetail(){
+ const id=person.value,letter=active.value,key=id+':'+letter
+ if(!id||!letter||locked.value||reading.value!==undefined||pendingDetail===key)return
+ const token=++detailSeq;pendingDetail=key
+ try{
+  const result=await api('letters/'+id+'/'+letter)
+  if(!locked.value&&token===detailSeq&&person.value===id&&active.value===letter)body.value={person:id,id:letter,body:result.body}
+ }finally{if(token===detailSeq)pendingDetail=''}
+}
+function selectLetter(item:Summary){
+ if(active.value!==item.id){active.value=item.id;body.value=undefined;++detailSeq;pendingDetail=''}
+ meta.value=item;rememberView();void loadDetail().catch(()=>error.value='暂时无法读取信件正文')
+}
+async function flip(delta:number){
+ const next=offset.value+delta*pageSize.value
+ if(next<0||next>=total.value)return
+ offset.value=next;rememberView();await refresh()
+}
+async function refresh(force=true){
  if(locked.value)return
  const id=person.value;if(!id){await api('catalog');return}
- const ticket=++seq, rows:Letter[]=await api('letters/'+id)
- if(locked.value||person.value!==id||ticket!==seq)return
- letters.value=rows.reverse()
- if(!active.value)active.value=rows[0]?.id||0
+ const start=offset.value,selection=active.value,key=id+':'+start+':'+selection
+ if(!force&&pendingPage)return
+ const ticket=++seq;pendingPage=key
+ try{
+  const rows=await api('letters/'+id+'/page?offset='+start+(selection?'&selected='+selection:''),undefined,tagKey===key?pageTag:'')
+  if(locked.value||person.value!==id||ticket!==seq||offset.value!==start||active.value!==selection)return
+  if(rows){
+   pageTag=rows.etag;tagKey=key
+   letters.value=rows.rows;total.value=rows.total;pageSize.value=rows.size
+   if(start>=rows.total&&start>0){offset.value=Math.max(0,Math.floor((rows.total-1)/pageSize.value)*pageSize.value);rememberView();await refresh();return}
+   if(selection&&!rows.selected){active.value=0;meta.value=undefined;body.value=undefined;++detailSeq;pendingDetail=''}
+   if(!active.value&&letters.value.length)selectLetter(letters.value[0])
+   else if(selection){meta.value=rows.selected??undefined}
+  }
+  await loadDetail()
+ }finally{if(ticket===seq)pendingPage=''}
 }
 function edit(kind:string){
  ++editSession;mode.value=kind;error.value=''
@@ -110,7 +162,8 @@ async function submit(){
    const cleared=acknowledge(d,sent)
    if(draft.value?.key===d.key && person.value===id){
     if(cleared && mode.value==='写信')editor.value?.close()
-    active.value=result.id;await refresh()
+    active.value=result.id;meta.value=undefined;body.value=undefined;++detailSeq;pendingDetail=''
+    offset.value=0;rememberView();await refresh()
    }
    return
   }
@@ -141,7 +194,7 @@ const failureText:Record<string,string>={
  limit:'模型服务限额或限流。', empty:'模型未返回有效正文。', provider:'模型服务失败。',
  interrupted:'生成期间投递中断，无法确定服务商是否已处理。再次尝试可能产生第二次费用。'
 }
-function label(l:Letter){
+function label(l:Summary){
  if(l.status==='incoming')return '来信'
  if(l.status==='no_reply')return '笔友未回信'
  if(l.status==='deferred')return '笔友暂缓回信'
@@ -154,8 +207,11 @@ function label(l:Letter){
 }
 let timer:number
 onMounted(()=>run(async()=>{
- catalog.value=await api('catalog');ready.value=true;switchWorld(worlds.value[0]?.id||0)
- timer=window.setInterval(()=>{now.value=Date.now()/1000;void refresh().catch(()=>error.value='暂时无法收信')},2000)
+ catalog.value=await api('catalog');ready.value=true
+ let saved=0;try{saved=Number(sessionStorage.getItem(viewKey()))}catch{}
+ const remembered=catalog.value.people.find(p=>p.id===saved)
+ if(remembered){world.value=remembered.world;choose(remembered.id)}else switchWorld(worlds.value[0]?.id||0)
+ timer=window.setInterval(()=>{now.value=Date.now()/1000;void refresh(false).catch(()=>error.value='暂时无法收信')},2000)
 }))
 onUnmounted(()=>clearInterval(timer))
 </script>
@@ -181,12 +237,14 @@ onUnmounted(()=>clearInterval(timer))
  <div class="row"><div><h1>{{pal.name}}</h1><small>{{current?.name}} / {{current?.language}} · {{current?.render}}</small></div>
  <button @click="edit('编辑笔友')">编辑笔友</button> <button aria-label="自主笔友" @click="showAuto=true;autoDialog?.showModal()">自主笔友</button>
  <v-btn @click="edit('写信')"><Feather :size="17"/>{{draft?.body?'继续写信':'写信'}}</v-btn></div>
- <div class="box" v-if="selected"><nav><button v-for="l in letters" :key="l.id" :class="{on:l.id===active}" @click="active=l.id">
- <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.body.slice(0,60)}}</strong></button></nav>
- <article><div class="row"><b>{{selected.status==='incoming'?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
+ <div class="box" v-if="letters.length||meta"><nav><button v-for="l in letters" :key="l.id" :class="{on:l.id===active}" @click="selectLetter(l)">
+ <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.preview}}</strong></button>
+ <div v-if="total>pageSize" class="row"><button type="button" :disabled="offset===0" @click="run(()=>flip(-1))">上一页</button><small>{{Math.floor(offset/pageSize)+1}} / {{Math.ceil(total/pageSize)}}</small><button type="button" :disabled="offset+pageSize>=total" @click="run(()=>flip(1))">下一页</button></div>
+ </nav>
+ <article v-if="selected"><div class="row"><b>{{selected.status==='incoming'?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
  <p>{{selected.body}}</p><p v-if="selected.failure" class="hint">{{failureText[selected.failure]}}</p><v-btn v-if="selected.needs_route" :disabled="busy||locked||!canSend" @click="run(reroute)">选择当前模型重新投递</v-btn><v-btn v-else-if="selected.status==='failed'" :disabled="busy||locked" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
  <button v-if="studyEnabled && selected.request && !selected.reply_to" type="button" @click="study?.review(person,selected.id,selected.body)">复盘这封信</button>
- </article></div>
+ </article><article v-else><p>正在读取信件正文……</p></article></div>
  <section v-else class="welcome"><Mail :size="42"/><h2>还没有往来信件</h2><p>写下今天最想和 {{pal.name}} 分享的一件事。</p></section>
  </template>
 </main></div>
