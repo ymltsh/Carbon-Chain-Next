@@ -104,13 +104,13 @@ class Delivery(unittest.IsolatedAsyncioTestCase):
             ident=self.send("denied-"+status,10)
             with self.engine.begin() as db:
                 db.execute(letters.update().where(letters.c.id==ident).values(status=status))
-        for status in ("answered","deferred","no_reply"):
+        for status in ("answered","deferred","no_reply","failed"):
             ident=self.send("known-"+status,10)
             with self.engine.begin() as db:
                 db.execute(letters.update().where(letters.c.id==ident).values(status=status))
                 if status!="answered":
                     db.execute(events.insert().values(person=1,kind="letter",token=status,letter=ident,
-                        state="wait" if status=="deferred" else "silence",started=10))
+                        state="wait" if status in ("deferred","failed") else "silence",started=10))
         with self.engine.begin() as db:
             db.execute(letters.insert().values(person=1,reply_to=None,body="authored on return trip",
                 sent=10,due=100,status="incoming"))
@@ -122,7 +122,7 @@ class Delivery(unittest.IsolatedAsyncioTestCase):
             for autonomous in (False,True):
                 content=str(context(db,row,autonomous=autonomous))
                 for status in denied:self.assertNotIn("denied-"+status,content)
-                for status in ("answered","deferred","no_reply"):self.assertIn("known-"+status,content)
+                for status in ("answered","deferred","no_reply","failed"):self.assertIn("known-"+status,content)
                 self.assertIn("authored on return trip",content)
                 self.assertNotIn("future",content)
                 self.assertNotIn("other world",content)

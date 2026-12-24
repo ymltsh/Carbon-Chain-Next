@@ -223,6 +223,8 @@ class Autonomy(unittest.TestCase):
         timeout.assert_awaited_once()
         self.assertEqual((self.mail(a)[0]["status"],self.mail(a)[0]["failure"]),("failed","timeout"))
         self.send(a,"second");self.step(wait)
+        # A failed later plan must not erase the prior committed wait decision.
+        self.assertIn("first",str(wait.await_args.args[0]))
         self.clock+=301;self.configure(a,"paused",budget=12)
         self.assertFalse(self.step(timeout));self.assertEqual(len(self.info(a)["plans"]),1)
         self.configure(a,budget=12)

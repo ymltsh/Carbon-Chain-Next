@@ -72,7 +72,8 @@ def context(db, letter, *, autonomous=False):
     # A due timestamp is not proof of perception. Only a committed response
     # or autonomous decision can put an original into the role's history.
     # Legacy "no_reply" rows may be created by turning off autonomy before
-    # delivery; require a completed decision for those ambiguous rows.
+    # delivery. A later failed plan can also follow a successful perception.
+    # Both require positive evidence of a completed earlier decision.
     now = int(time.time())
     prior = letters.alias("original")
     perceived_silence = select(agency.events.c.id).where(
@@ -81,7 +82,7 @@ def context(db, letter, *, autonomous=False):
     outgoing = and_(letters.c.reply_to.is_(None), letters.c.id != letter.id,
                     letters.c.due <= now,
                     or_(letters.c.status.in_(("answered", "deferred")),
-                        and_(letters.c.status == "no_reply", perceived_silence)))
+                        and_(letters.c.status.in_(("no_reply", "failed")), perceived_silence)))
     # The role already knows an authored reply while it is still on its
     # return trip. A retried older original may follow newer known replies.
     authored = and_(letters.c.status == "incoming", letters.c.sent <= now,
