@@ -1,4 +1,6 @@
 import asyncio
+import json
+import httpx
 import os
 import tempfile
 import unittest
@@ -113,6 +115,37 @@ class ProviderRoutes(unittest.TestCase):
         invalid=self.client.post("/api/providers",json=dict(name="",model="y",base_url="https://example.com",
                                                            key="secret-test-value"))
         self.assertEqual(invalid.status_code,422);self.assertNotIn("secret-test-value",invalid.text)
+
+    def test_probe_allows_bounded_reasoning_tokens_without_retry(self):
+        ref=self.save("reasoning");self.post("bindings",ref=ref)
+        self.send("private synthetic history")
+        rev=self.meta(ref)["revision"]
+        calls=[]
+        # Exercise the real compose/OpenAI client through an in-process mock
+        # HTTP transport. The small legacy budget returns reasoning only;
+        # a larger bounded budget leaves room for a visible completion.
+        force_empty=False
+        async def completion(request):
+            payload=json.loads(request.content)
+            calls.append(payload)
+            empty=force_empty or payload["max_tokens"]<=8
+            return httpx.Response(200,json={
+                "id":"fixture","object":"chat.completion","created":0,"model":"model",
+                "choices":[{"index":0,"finish_reason":"length" if empty else "stop",
+                    "message":{"role":"assistant","reasoning_content":"private fixture reasoning",
+                               "content":"" if empty else "OK"}}]})
+        transport=httpx.MockTransport(completion)
+        with patch.object(httpx.AsyncHTTPTransport,"handle_async_request",transport.handle_async_request):
+            result=self.post(f"providers/{ref}/test",revision=rev)
+            self.assertTrue(result["ok"],result)
+            self.assertEqual(len(calls),1)
+            self.assertEqual(calls[0]["max_tokens"],1024)
+            self.assertEqual(calls[0]["messages"],[{"role":"user","content":"Connection test. Reply OK."}])
+            self.assertNotIn("private",str(result))
+            force_empty=True
+            self.assertEqual(self.post(f"providers/{ref}/test",revision=rev),
+                             {"ok":False,"category":"empty"})
+            self.assertEqual(len(calls),2)
 
     def test_legacy_unbound_and_environment_rotation(self):
         # An old queued row may not be assigned to whatever happens to be configured first.

@@ -232,7 +232,9 @@ def make_app():
             raise HTTPException(409,"配置已变更或不完整。")
         start=time.monotonic()
         try:
-            await compose([{"role":"user","content":"Connection test. Reply OK."}],p,max_tokens=8)
+            # Reasoning models may spend completion tokens before emitting any
+            # visible text. Keep the probe bounded, but allow room for both.
+            await compose([{"role":"user","content":"Connection test. Reply OK."}],p,max_tokens=1024)
         except Exception as exc:
             return {"ok":False, "category":failure_category(exc)}
         return {"ok":True, "milliseconds":round((time.monotonic()-start)*1000)}
