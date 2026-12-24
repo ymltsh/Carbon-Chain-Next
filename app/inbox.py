@@ -4,7 +4,7 @@ import json
 import time
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import Response
+from fastapi.responses import Response, JSONResponse
 from sqlalchemy import select, func
 
 from .post import letters, failures
@@ -57,9 +57,12 @@ def page(person:int,request:Request,offset:int=Query(0,ge=0),selected:int|None=Q
         content=json.dumps({"rows":rows,"total":total,"selected":active,"size":PAGE_SIZE},
                            ensure_ascii=False,separators=(",",":"),sort_keys=True).encode("utf-8")
     tag='"'+hashlib.sha256(content).hexdigest()+'"'
+    # The application maintains the in-memory tag and selected body; do not
+    # persist private mailbox responses in an HTTP cache shared across tabs.
+    headers={"ETag":tag,"Cache-Control":"no-store"}
     if tag in (v.strip() for v in request.headers.get("if-none-match","").split(",")):
-        return Response(status_code=304,headers={"ETag":tag})
-    return Response(content,media_type="application/json",headers={"ETag":tag})
+        return Response(status_code=304,headers=headers)
+    return Response(content,media_type="application/json",headers=headers)
 
 
 @router.get("/{person}/{letter}")
@@ -67,4 +70,4 @@ def original(person:int,letter:int,request:Request):
     with request.app.state.engine.connect() as db:
         body=db.scalar(select(letters.c.body).where(visible(person,int(time.time())),letters.c.id==letter))
     if body is None:raise HTTPException(404,"信件不存在或尚未送达。")
-    return {"id":letter,"body":body}
+    return JSONResponse({"id":letter,"body":body},headers={"Cache-Control":"no-store"})

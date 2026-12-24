@@ -35,11 +35,14 @@ class InboxPages(unittest.TestCase):
         self.assertEqual(r.json()["total"],100);self.assertEqual(len(r.json()["rows"]),50)
         self.assertEqual(r.json()["selected"]["id"],self.old)
         self.assertNotIn("body",r.json()["rows"][0]);self.assertLessEqual(len(r.json()["rows"][0]["preview"]),60)
+        self.assertEqual(r.headers["Cache-Control"],"no-store")
         tag=r.headers["ETag"]
         self.assertEqual(self.c.get(path,headers={"If-None-Match":tag}).status_code,304)
         self.assertEqual(self.c.get(f"/api/letters/{self.a}/{self.late}").status_code,404)
         self.assertEqual(self.c.get(f"/api/letters/{self.a}/{self.foreign}").status_code,404)
-        self.assertEqual(self.c.get(f"/api/letters/{self.a}/{self.old}").json()["body"],"old "+'A'*1000)
+        detail=self.c.get(f"/api/letters/{self.a}/{self.old}")
+        self.assertEqual(detail.headers["Cache-Control"],"no-store")
+        self.assertEqual(detail.json()["body"],"old "+'A'*1000)
         with self.db.state.engine.begin() as db:
             db.execute(letters.update().where(letters.c.id==self.old).values(status="failed"))
             db.execute(failures.insert().values(letter=self.old,category="interrupted"))
