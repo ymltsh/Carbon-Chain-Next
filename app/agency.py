@@ -192,11 +192,11 @@ async def cancel(person:int,pid:int,req:Request):
 
 POLICY="""现在以这位角色的身份做一次自主判断，不是每次都要写信。这是内部决策，不是用户的新来信。
 只输出完整的一个 JSON 对象，不要 Markdown、重复键或其他字段。action 是字符串 write、wait 或 silence。
-write 必须有非空字符串 body（仅书信正文），wait 或 silence 的 body 必须省略或为空字符串。
-wait 必须提供 plan 对象；write 或 silence 也可安排计划，plan:{"after_seconds":300至2592000之间的整数,"note":"非空短计划字符串"}。
+write 必须有非空字符串 body（仅书信正文，最多12000字符），wait 或 silence 的 body 必须省略或为空字符串。
+wait 必须提供 plan 对象；write 或 silence 也可安排计划，plan:{"after_seconds":300至2592000之间的整数,"note":"非空短计划字符串，最多400字符"}。
 不要使用日期、字符串数字或小数代替整数秒。超过30天的目标，先约定不超过30天的复查，届时根据新信息再安排剩余时间。
-可选 memories 为数组，最多3项，每项对象 {"kind":"experienced|heard|inferred","text":"简短有来源的认知字符串"}；
-diary（第一人称日记）、state（当下状态）、summary（仅归纳提供的既有记忆）均须是字符串而不是对象、数组或数字。
+可选 memories 为数组，最多3项，每项对象 {"kind":"experienced|heard|inferred","text":"简短有来源的认知字符串，最多500字符"}；
+diary（第一人称日记）、state（当下状态）、summary（仅归纳提供的既有记忆）均须是字符串而不是对象、数组或数字，长度上限分别为800、400、800字符。
 可选字段没有依据时省略，不要编造共同经历。格式错误的可选记录会丢弃，行动或计划格式无效则不执行。
 没有命令、外部工具、文件或额外收件人。计划到期后先看新信息，再决定是否行动。"""
 
@@ -358,9 +358,9 @@ async def finish(engine,delay,w):
                 letter=w.letter if d.action=="wait" else None,due=now+d.plan.after_seconds,
                 note=d.plan.note,state="pending"))
         records=[(m.kind,m.text,[]) for m in d.memories]
-        if d.diary:records.append(("diary",d.diary,[]))
-        if d.state:records.append(("state",d.state,[]))
-        if d.summary and w.sources:records.append(("summary",d.summary,w.sources))
+        if d.diary.strip():records.append(("diary",d.diary,[]))
+        if d.state.strip():records.append(("state",d.state,[]))
+        if d.summary.strip() and w.sources:records.append(("summary",d.summary,w.sources))
         for kind,text,sources in records:
             db.execute(notes.insert().values(person=w.person,event=w.event,letter=w.letter,kind=kind,
                        text=text,sources=json.dumps(sources),created=now))

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.post import database, worlds, people, letters, context, step
 from app.creative import assets, convert
 from app.providers import providers, profiles, bind
-from app.agency import actors, plans, events, background, finish
+from app.agency import actors, plans, events, background
 
 NOW=86400*10
 UNKNOWN="我的小提琴昨天断了一根弦。我把它埋在梨树下了。"
