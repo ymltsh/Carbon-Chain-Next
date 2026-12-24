@@ -34,11 +34,11 @@ onMounted(load);onUnmounted(()=>{epoch++})
 <section aria-label="学习设置">
  <header class="workspace-title"><h1>学习设置</h1><p>按需分析已寄原信，与角色回信完全独立。不自动调用指导模型。</p></header>
  <div class="workspace-card">
-  <div class="card-head"><BookOpen :size="20"/><h2>历史信件复盘</h2></div>
+  <div class="card-head"><BookOpen :size="18"/><h2>历史信件复盘</h2></div>
   <fieldset :disabled="busy||!cfg">
    <div class="config-row"><div><strong>启用复盘</strong><small>关闭不会删除历史报告，也不会影响通信。</small></div><label><input type="checkbox" v-model="enabled"/> 启用学习复盘</label></div>
    <div v-if="enabled" class="config-row"><div><strong>指导连接</strong><small>使用独立模型，不会自动使用笔友的回信连接。</small></div><label>指导连接<select v-model="choice"><option value="">请选择</option><option v-for="p in available" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}} · {{p.base_url}}</option></select></label></div>
-   <p v-if="enabled&&!available.length" class="hint">请先在「模型配置」添加有效连接。</p>
+   <p v-if="enabled&&!available.length" class="hint">请先在“模型配置”添加有效连接。</p>
    <div class="workspace-actions"><button v-if="failed" class="outline" type="button" @click="load">刷新设置</button><button class="primary" type="button" :disabled="enabled&&!target" @click="save">保存学习设置</button></div>
   </fieldset>
   <p :role="failed?'alert':'status'" aria-live="polite">{{busy?'读取或保存中……':msg}}</p>

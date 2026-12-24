@@ -53,7 +53,7 @@ defineExpose({dismiss:()=>dialog.value?.close(),review:(person:number,letter:num
    <h3>已选原信</h3><p class="original">{{selection.body}}</p>
    <template v-if="report"><h3>语言指导</h3><small>{{report.model}} · {{new Date(report.created*1000).toLocaleString()}}</small><p class="notes">{{report.notes}}</p></template>
    <p v-if="bound && cfg?.enabled">指导连接：{{bound.name}} · {{bound.model}}（{{bound.base_url}}）</p>
-   <p v-else-if="!busy">未绑定有效指导连接。请关闭后打开「学习设置」重新选择。</p>
+   <p v-else-if="!busy">未绑定有效指导连接。请关闭后打开“学习设置”重新选择。</p>
    <button v-if="!already" type="button" :disabled="busy||!bound||!cfg?.enabled" @click="analyze">分析这封原信</button>
   </template>
   <p role="status" aria-live="polite">{{busy?'处理中……':msg}}</p>
@@ -61,7 +61,7 @@ defineExpose({dismiss:()=>dialog.value?.close(),review:(person:number,letter:num
 </dialog>
 </template>
 <style scoped>
-.study{max-width:100%}.study fieldset{padding:1rem;border:1px solid var(--line)}.study label{display:block;margin:.65rem 0}
-.study select{max-width:100%;display:block}.study button{border:1px solid var(--line);border-radius:.4rem;padding:.35rem .65rem}
-.original,.notes{white-space:pre-wrap;overflow-wrap:anywhere}.original{max-height:12rem;overflow:auto}.notes{margin:.6rem 0 1.3rem}
+.study{max-width:100%}.study fieldset{padding:16px;border:1px solid var(--line)}.study label{display:block;margin:8px 0}
+.study select{max-width:100%;display:block}.study button{border:1px solid var(--line);border-radius:.4rem;padding:4px 8px}
+.original,.notes{white-space:pre-wrap;overflow-wrap:anywhere}.original{max-height:12rem;overflow:auto}.notes{margin:8px 0 20px}
 </style>

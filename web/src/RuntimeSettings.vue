@@ -75,13 +75,13 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
     <p class="hint form-intro">首次配置请在服务器本机打开。局域网推荐 HTTPS；更换监听地址、证书、口令或延迟后，请手动重启服务。</p>
     <fieldset class="workspace-card" :disabled="busy||!options">
      <legend class="sr-only">网络与投递</legend>
-     <div class="section-head"><Network :size="20"/><div><h2>网络与投递</h2><p class="hint">仅在下次手动重启后应用。</p></div></div>
+     <div class="section-head"><Network :size="18"/><div><h2>网络与投递</h2><p class="hint">仅在下次手动重启后应用。</p></div></div>
      <div class="field-grid"><label>监听 IPv4<input required v-model.trim="form.host"/></label><label>端口<input type="number" required min="1" max="65535" v-model.number="form.port"/></label></div>
      <label>单程秒数<input type="number" required min="0" max="2147483647" v-model.number="form.delay"/></label>
     </fieldset>
     <fieldset class="workspace-card" :disabled="busy||!options">
      <legend class="sr-only">传输安全</legend>
-     <div class="section-head"><ShieldCheck :size="20"/><div><h2>传输安全</h2><p class="hint">配置 HTTPS 及证书文件。</p></div></div>
+     <div class="section-head"><ShieldCheck :size="18"/><div><h2>传输安全</h2><p class="hint">配置 HTTPS 及证书文件。</p></div></div>
      <label class="checkbox-label"><input type="checkbox" v-model="form.https"/> 使用 HTTPS（推荐）</label>
      <template v-if="form.https">
       <p class="hint">选择与你的访问地址匹配、客户端信任的证书。已有证书可留空保留；证书和未加密私钥须成对提供。</p>
@@ -91,7 +91,7 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
     </fieldset>
     <fieldset class="workspace-card" :disabled="busy||!options">
      <legend class="sr-only">服务口令</legend>
-     <div class="section-head"><ShieldCheck :size="20"/><div><h2>服务口令</h2><p class="hint">局域网模式需要至少 12 位的独立口令。</p></div></div>
+     <div class="section-head"><ShieldCheck :size="18"/><div><h2>服务口令</h2><p class="hint">局域网模式需要至少 12 位的独立口令。</p></div></div>
      <label>新服务口令<input type="password" maxlength="1024" autocomplete="new-password" v-model="form.password" placeholder="留空不更改"/></label>
      <label v-if="options.has_saved_password" class="checkbox-label"><input type="checkbox" v-model="form.clear_password"/> 清除已存口令（仅限本机）</label>
     </fieldset>
@@ -101,14 +101,14 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
  </section>
  <section v-show="section==='backups'" class="startup-layout" aria-label="本地备份与恢复">
   <section class="workspace-card backup-create">
-   <div class="section-head"><Archive :size="20"/><div><h2>本地快照</h2><p class="hint">仅在服务器上生成文件，不下载、不上传。</p></div></div>
+   <div class="section-head"><Archive :size="18"/><div><h2>本地快照</h2><p class="hint">仅在服务器上生成文件，不下载、不上传。</p></div></div>
    <p>快照保留信件与设定，不含模型密钥、服务口令、TLS 私钥或浏览器草稿。恢复后需要重新配置，旧信不会自动转寄。</p>
    <button class="primary" type="button" :disabled="busy" @click="backup">创建本地快照</button>
   </section>
   <section class="workspace-card snapshots">
-   <header class="section-head snapshots-head"><DatabaseBackup :size="20"/><div><h2>已有快照</h2><p class="hint">恢复到全新目录，不会覆盖或切换正在使用的信箱。</p></div><button class="outline" :disabled="busy" type="button" @click="run(loadBackups)"><RefreshCw :size="16"/>刷新</button></header>
+   <header class="section-head snapshots-head"><DatabaseBackup :size="18"/><div><h2>已有快照</h2><p class="hint">恢复到全新目录，不会覆盖或切换正在使用的信箱。</p></div><button class="outline" :disabled="busy" type="button" @click="run(loadBackups)"><RefreshCw :size="16"/>刷新</button></header>
    <div v-if="!backupsLoaded" class="load-state"><p>{{busy?'正在读取快照…':'未能读取快照。'}}</p></div>
-   <div v-else-if="!copies.length" class="empty-state"><Archive :size="26" stroke-width="1.6"/><p>还没有本地快照</p><small>创建快照后会在这里列出。</small></div>
+   <div v-else-if="!copies.length" class="empty-state"><Archive :size="32" stroke-width="1.6"/><p>还没有本地快照</p><small>创建快照后会在这里列出。</small></div>
    <fieldset v-else :disabled="busy" class="snapshot-controls">
     <label class="snapshot-select">已有快照<select v-model="chosen"><option v-for="c in copies" :key="c.id" :value="c.id">{{c.created}} · {{c.id.slice(0,8)}}</option></select></label>
     <div class="snapshot-list">
@@ -127,38 +127,38 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
 .startup-layout,.startup-form{display:grid;gap:12px}
 .startup-layout .workspace-card{margin:0}
 .startup-layout fieldset{margin:0;min-width:0}
-.section-head{display:flex;align-items:flex-start;gap:10px;min-width:0;margin-bottom:14px}
-.section-head>svg{margin-top:3px;flex:none;color:var(--primary)}
-.section-head h2,.runtime-status h2{font-size:1.05rem}
+.section-head{display:flex;align-items:flex-start;gap:12px;min-width:0;margin-bottom:16px}
+.section-head>svg{margin-top:4px;flex:none;color:var(--primary)}
+.section-head h2,.runtime-status h2{font-size:14px}
 .section-head p,.runtime-status>p{margin-top:4px}
-.runtime-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 0}
+.runtime-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 0}
 .runtime-overview>div{min-width:0}
-.runtime-overview dt{font-size:.78rem;color:var(--muted)}
-.runtime-overview dd{margin:4px 0 0;font-weight:600;overflow-wrap:anywhere}
-.effective-value{font-size:.86rem;padding:9px 12px;border-radius:var(--radius-sm);background:var(--panel);margin-top:14px!important}
+.runtime-overview dt{font-size:12px;color:var(--muted)}
+.runtime-overview dd{margin:4px 0 0;font-weight:500;overflow-wrap:anywhere}
+.effective-value{font-size:12px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--panel);margin-top:16px!important}
 .form-intro{padding:0 2px}
 .startup-form .field-grid{display:block}
 .startup-form fieldset label:not(.checkbox-label){display:grid;grid-template-columns:minmax(130px,1fr) minmax(180px,270px);align-items:center;gap:16px;border-bottom:1px solid var(--line-soft);padding:8px 0;min-height:60px}
 .startup-form fieldset label:not(.checkbox-label) input{margin:0}
 .startup-form fieldset label:last-child{border-bottom:0}
 .startup-form fieldset label.checkbox-label{justify-content:flex-end}
-@media(max-width:760px){.startup-form fieldset label:not(.checkbox-label){grid-template-columns:1fr;gap:6px;min-height:0}.startup-form fieldset label.checkbox-label{justify-content:flex-start}}
+@media(max-width:760px){.startup-form fieldset label:not(.checkbox-label){grid-template-columns:1fr;gap:8px;min-height:0}.startup-form fieldset label.checkbox-label{justify-content:flex-start}}
 .startup-form label{min-width:0}
 .checkbox-label{font-weight:500}
 .form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.backup-create>p{margin-bottom:14px}
+.backup-create>p{margin-bottom:16px}
 .snapshots-head>div{flex:1;min-width:0}
 .snapshots-head{flex-wrap:wrap}
 .snapshot-controls{border:0;padding:0;min-width:0}
 .snapshot-controls label{max-width:520px;margin-bottom:12px;display:none}
 .snapshot-list{display:grid;gap:4px;margin-bottom:12px}
-.snapshot-row{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:10px;min-width:0;max-width:100%;border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:9px 12px}
+.snapshot-row{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:12px;min-width:0;max-width:100%;border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:8px 12px}
 .snapshot-row>div{flex:1;min-width:0;display:grid}
 .snapshot-row.chosen{background:var(--selected);color:var(--selected-ink);border-color:var(--line)}
 .snapshot-row>svg{flex:none;color:var(--muted)}
-.empty-state{display:grid;justify-items:center;gap:4px;text-align:center;padding:30px 12px;color:var(--muted)}
-.empty-state svg{margin-bottom:5px}
-.notice{margin-top:14px;color:var(--text);font-size:.9rem;overflow-wrap:anywhere}
+.empty-state{display:grid;justify-items:center;gap:4px;text-align:center;padding:32px 12px;color:var(--muted)}
+.empty-state svg{margin-bottom:4px}
+.notice{margin-top:16px;color:var(--text);font-size:13px;overflow-wrap:anywhere}
 .notice.failure{color:var(--danger)}
 .load-state{display:grid;justify-items:start;gap:12px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

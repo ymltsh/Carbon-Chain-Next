@@ -42,13 +42,13 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
  <a class="skip-link" :inert="navOpen" href="#workbench" @click.prevent="focusWork">跳至控制台内容</a>
  <header class="app-header console-header" :inert="navOpen">
   <div class="brand">
-   <button ref="navButton" class="icon-button nav-toggle" type="button" aria-label="打开导航" :aria-expanded="navOpen" aria-controls="app-navigation" @click="toggleNav"><Menu :size="21"/></button>
-   <span class="brand-mark"><Orbit :size="22" :stroke-width="1.8"/></span><span class="brand-name">Carbon Chain <em>Next</em></span><span class="console-badge">控制台</span>
+   <button ref="navButton" class="icon-button nav-toggle" type="button" aria-label="打开导航" :aria-expanded="navOpen" aria-controls="app-navigation" @click="toggleNav"><Menu :size="18"/></button>
+   <span class="brand-mark"><Orbit :size="24" :stroke-width="1.8"/></span><span class="brand-name">Carbon Chain <em>Next</em></span><span class="console-badge">控制台</span>
   </div>
   <div class="header-tools">
    <span v-if="ready" class="network-status console-status"><span class="status-dot" :class="{available:!locked&&!error}"></span>{{locked?'信箱已变更':error?'读取异常':'信箱已载入'}}</span>
-   <button class="outline return-mail" type="button" @click="navigate('mail')"><ArrowLeft :size="17"/>返回信箱</button>
-   <button type="button" class="icon-button" :aria-label="dark?'切换浅色主题':'切换深色主题'" :title="dark?'切换浅色主题':'切换深色主题'" @click="emit('toggleTheme')"><Sun v-if="dark" :size="21"/><Moon v-else :size="21"/></button>
+   <button class="outline return-mail" type="button" @click="navigate('mail')"><ArrowLeft :size="18"/>返回信箱</button>
+   <button type="button" class="icon-button" :aria-label="dark?'切换浅色主题':'切换深色主题'" :title="dark?'切换浅色主题':'切换深色主题'" @click="emit('toggleTheme')"><Sun v-if="dark" :size="18"/><Moon v-else :size="18"/></button>
   </div>
  </header>
  <div class="app-shell console-shell">
@@ -60,7 +60,7 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
    <p v-if="routeWarning" role="status" class="banner info">{{routeWarning}}</p>
    <p v-if="notice" role="status" class="banner console-notice">{{notice}}</p>
    <section v-if="!ready" class="initial-state" :aria-busy="busy">
-    <ShieldAlert :size="38" stroke-width="1.6"/><h1>{{busy?'正在连接本地服务…':'本地服务暂未连接'}}</h1><p>{{busy?'正在读取当前信箱配置。':'请检查服务是否已启动，再重试连接。'}}</p><button v-if="!busy" class="primary" type="button" @click="emit('initialize')"><RefreshCw :size="18"/>重试连接</button>
+    <ShieldAlert :size="32" stroke-width="1.6"/><h1>{{busy?'正在连接本地服务…':'本地服务暂未连接'}}</h1><p>{{busy?'正在读取当前信箱配置。':'请检查服务是否已启动，再重试连接。'}}</p><button v-if="!busy" class="primary" type="button" @click="emit('initialize')"><RefreshCw :size="18"/>重试连接</button>
    </section>
    <div v-else class="workspace-page" :inert="locked">
     <ConsoleOverview v-if="page==='overview'" :catalog="catalog" @navigate="navigate"/>
@@ -77,7 +77,7 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
      </div>
      <CreativeImport v-if="page==='creative'&&current" :key="catalog.mailbox+':'+world+':'+person" :api="api" :world="world" :person="person" :world-name="current.name" :person-name="pal?.name||''" @changed="emit('imported',$event)"/>
      <AutonomySettings v-else-if="page==='autonomy'&&pal" :key="catalog.mailbox+':'+person" :api="api" :person="person" :name="pal.name"/>
-     <section v-else class="workspace-card simple-empty"><Users :size="28"/><p>{{page==='creative'?'请先选择或创建世界。':'请选择要管理的笔友。'}}</p><button type="button" class="outline" @click="navigate('people')">管理世界与笔友</button></section>
+     <section v-else class="workspace-card simple-empty"><Users :size="32"/><p>{{page==='creative'?'请先选择或创建世界。':'请选择要管理的笔友。'}}</p><button type="button" class="outline" @click="navigate('people')">管理世界与笔友</button></section>
     </template>
    </div>
   </main>
@@ -86,13 +86,13 @@ watch(()=>[props.page,props.section],()=>{closeNav(false);window.scrollTo({top:0
 </template>
 <style scoped>
 .console-surface{min-width:0;min-height:100dvh}
-.console-header .console-badge{background:var(--panel);color:var(--text);padding:3px 8px;border-radius:5px;font-size:12px;font-weight:650;white-space:nowrap;margin-left:4px}
+.console-header .console-badge{background:var(--panel);color:var(--text);padding:4px 8px;border-radius:5px;font-size:12px;font-weight:700;white-space:nowrap;margin-left:4px}
 .console-header .return-mail{white-space:nowrap;background:transparent}
 .console-header .return-mail:hover{background:var(--panel)}
 .console-header .brand{flex:1}
 .console-header .header-tools{flex:none}
 .console-status{font-size:12px}.console-notice{background:var(--surface);color:var(--text)}.scope-open{grid-column:1/-1;justify-self:end}
 .console-shell main{min-width:0}
-@media(max-width:760px){.console-header .brand-name{white-space:nowrap}.console-header .console-badge{margin-left:0}.console-header .return-mail{padding-inline:10px}.console-header .brand-mark{display:none}.console-header .header-tools{gap:2px}}
-@media(max-width:540px){.console-header .brand-name{display:none}.console-header .brand{gap:4px}.console-header .console-badge{padding-inline:6px}.console-header .return-mail{padding-inline:8px}}
+@media(max-width:760px){.console-header .brand-name{white-space:nowrap}.console-header .console-badge{margin-left:0}.console-header .return-mail{padding-inline:12px}.console-header .brand-mark{display:none}.console-header .header-tools{gap:2px}}
+@media(max-width:540px){.console-header .brand-name{display:none}.console-header .brand{gap:4px}.console-header .console-badge{padding-inline:8px}.console-header .return-mail{padding-inline:8px}}
 </style>

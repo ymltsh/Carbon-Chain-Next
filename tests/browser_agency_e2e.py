@@ -91,7 +91,7 @@ async def main():
                     assert (await client.get(f"/api/letters/{other}/page")).json()["rows"]==[]
                     await open_setting(page,"自主笔友")
                     await expect(panel.get_by_text(memory)).not_to_be_visible()
-                    await panel.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
+                    await panel.get_by_role("button",name="角色调试",exact=True).click()
                     await expect(panel.get_by_text(plan,exact=True)).to_be_visible()
                     await panel.get_by_role("button",name="记忆",exact=True).click()
                     await expect(panel.get_by_text(memory,exact=True)).to_be_visible()

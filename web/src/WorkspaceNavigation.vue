@@ -8,7 +8,7 @@ const groups=[{title:'',items:[{id:'overview',name:'概览',icon:LayoutDashboard
 </script>
 <template>
  <aside class="app-sidebar console-sidebar" :class="{'mobile-open':mobileOpen}" id="app-navigation">
-  <div class="mobile-nav-head"><b>控制台导航</b><button class="icon-button" aria-label="关闭导航" @click="emit('close')"><X :size="20"/></button></div>
+  <div class="mobile-nav-head"><b>控制台导航</b><button class="icon-button" aria-label="关闭导航" @click="emit('close')"><X :size="18"/></button></div>
   <nav aria-label="应用导航">
    <div v-for="group in groups" :key="group.title" class="nav-group"><p v-if="group.title">{{group.title}}</p>
     <a v-for="item in group.items" :key="item.id" :href="href(item.id)" :aria-current="page===item.id?'page':undefined" @click="handleLink($event,item.id)"><component :is="item.icon" :size="18"/><span>{{item.name}}</span></a>

@@ -226,7 +226,7 @@ async def main():
                         await page.get_by_label("工作区笔友").select_option(str(p))
                         await expect(page.get_by_role("region",name="自主笔友设置").get_by_text("当前：关闭自主活动",exact=False)).to_be_visible()
                         await layout_check(page,"desktop autonomy "+theme);await shot(page,"07-autonomy-"+theme)
-                        await page.get_by_role("button",name="角色调试 · 记忆、日记、计划与事件").click()
+                        await page.get_by_role("button",name="角色调试").click()
                         await expect(page.get_by_text("当前没有计划。")).to_be_visible()
                         await shot(page,"16-diagnostics-"+theme)
                         await open_setting(page,"创作资源")
@@ -351,7 +351,7 @@ async def main():
                             await assert_mail(m)
                             if await m.locator("html").get_attribute("data-theme")!=theme:
                                 await m.get_by_role("button",name="切换浅色主题" if theme=="light" else "切换深色主题").tap()
-                            for label,extra in (("概览",None),("世界与笔友",None),("模型配置","分场景路由"),("服务设置","本地备份"),("学习设置",None),("创作资源",None),("自主笔友","角色调试 · 记忆、日记、计划与事件")):
+                            for label,extra in (("概览",None),("世界与笔友",None),("模型配置","分场景路由"),("服务设置","本地备份"),("学习设置",None),("创作资源",None),("自主笔友","角色调试")):
                                 await m.get_by_role("link",name="控制台",exact=True).tap()
                                 await assert_console(m)
                                 await m.get_by_role("button",name="打开导航").tap()

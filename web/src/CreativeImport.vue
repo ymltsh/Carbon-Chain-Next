@@ -73,34 +73,34 @@ async function remove(k:'book'|'preset'){
 <template>
 <section class="creative" aria-label="创作资源" :aria-busy="pending">
  <section class="workspace-card resource-card" aria-label="已启用资源">
-  <div class="card-heading"><LibraryBig :size="20"/><h2>已启用资源</h2></div>
+  <div class="card-heading"><LibraryBig :size="18"/><h2>已启用资源</h2></div>
   <p v-if="!person" class="muted">选择笔友后可查看其世界书与预设。</p>
   <p v-else-if="loadFailed" class="muted">暂时无法读取已导入资源。</p>
   <p v-else-if="!loaded" class="muted">正在读取已导入资源…</p>
   <p v-else-if="!saved.length" class="muted">当前笔友尚未导入资源。</p>
   <div v-for="row in saved" :key="row.kind" class="asset-row">
-   <BookOpen :size="19"/><div class="asset-text"><strong>{{names[row.kind]}}</strong><small>{{row.count}} 条</small></div>
+   <BookOpen :size="18"/><div class="asset-text"><strong>{{names[row.kind]}}</strong><small>{{row.count}} 条</small></div>
    <button class="outline" :disabled="pending" @click="remove(row.kind)">移除{{names[row.kind]}}</button>
   </div>
  </section>
  <div v-if="world" class="import-layout">
   <section class="workspace-card import-card" aria-label="导入资源">
-   <div class="card-heading"><FileJson :size="20"/><h2>导入资源</h2></div>
+   <div class="card-heading"><FileJson :size="18"/><h2>导入资源</h2></div>
    <p class="muted">只处理本地选择的 JSON，不会导入历史、读取其他信箱或执行脚本。</p>
    <fieldset :disabled="pending">
     <label>资源类型<select v-model="kind"><option value="card">角色卡</option><option :disabled="!person" value="book">世界书</option><option :disabled="!person" value="preset">酒馆预设</option></select></label>
-    <p class="target-note" v-if="kind==='card'">目标：在「{{worldName}}」新建独立笔友，不覆盖同名角色。</p>
-    <p class="target-note" v-else>目标：「{{worldName}} / {{personName}}」。确认后替换此笔友的同类资源，后续生成（含尚未生成的信）会使用新设定；历史原文不变。</p>
+    <p class="target-note" v-if="kind==='card'">目标：在“{{worldName}}”新建独立笔友，不覆盖同名角色。</p>
+    <p class="target-note" v-else>目标：“{{worldName}} / {{personName}}”。确认后替换此笔友的同类资源，后续生成（含尚未生成的信）会使用新设定；历史原文不变。</p>
     <label>选择 JSON 文件<input :key="fileKey" type="file" accept=".json,application/json" @change="file"></label>
     <label>或粘贴 JSON<textarea v-model="source" rows="7" maxlength="1048576" spellcheck="false" placeholder="{ … }"/></label>
     <p class="muted input-meta">{{source.length}} 字符 · 文件上限 1 MiB</p>
     <label v-if="kind==='preset'">排序组（从 1 开始）<input type="number" v-model.number="group" min="1" max="200"></label>
     <label>附加片段字符预算（0–6000）<input type="number" v-model.number="budget" min="0" max="6000"></label>
-    <div class="form-actions"><button class="primary" :disabled="pending||!source.trim()||!world" @click="preview"><FileSearch :size="17"/>预览转换</button></div>
+    <div class="form-actions"><button class="primary" :disabled="pending||!source.trim()||!world" @click="preview"><FileSearch :size="18"/>预览转换</button></div>
    </fieldset>
   </section>
   <section ref="previewSection" tabindex="-1" class="workspace-card preview" aria-label="转换预览">
-   <div class="card-heading"><FileSearch :size="20"/><h2>转换预览</h2></div>
+   <div class="card-heading"><FileSearch :size="18"/><h2>转换预览</h2></div>
    <p class="muted">预览只读。确认前不会更改任何已保存资源。</p>
    <div v-if="plan" class="preview-content">
     <div class="preview-metrics">
@@ -114,9 +114,9 @@ async function remove(k:'book'|'preset'){
     <p>规范化片段 {{plan.entries.length}} 条<span v-if="plan.summary.entries_over_budget">（其中 {{plan.summary.entries_over_budget}} 条原文超过全局预算，保存全文；展开宏后若仍超预算，整条不注入）</span></p>
     <ol v-if="plan.entries.length"><li v-for="(item,i) in plan.entries" :key="i"><details><summary>顺序 {{item.order}} · {{item.depth===null?'历史之前':'历史深度 '+item.depth}} · {{item.keys===null?'常驻':item.keys.length+' 个关键词'}} · {{item.text.length}} 字符</summary><p>{{item.keys?.join(' / ')||'常驻'}}</p><p v-if="item.secondary">次级条件 {{['AND ANY','NOT ALL','NOT ANY','AND ALL'][item.secondary_logic??0]}}：{{item.secondary.join(' / ')}}</p><pre>{{item.text}}</pre></details></li></ol>
     <details v-if="plan.notes.length" :open="plan.notes.length<=20"><summary>转换差异及未支持项（{{plan.notes.length}}）</summary><ul><li v-for="n in plan.notes" :key="n">{{n}}</li></ul></details>
-    <div class="form-actions"><button class="primary" :disabled="pending||!plan.applicable" @click="apply"><CheckCircle2 :size="17"/>确认导入</button></div>
+    <div class="form-actions"><button class="primary" :disabled="pending||!plan.applicable" @click="apply"><CheckCircle2 :size="18"/>确认导入</button></div>
    </div>
-   <div v-else class="preview-empty"><FileSearch :size="32" :stroke-width="1.5"/><p>{{pending?'正在处理资源…':'选择资源后点击「预览转换」。'}}</p></div>
+   <div v-else class="preview-empty"><FileSearch :size="32" :stroke-width="1.5"/><p>{{pending?'正在处理资源…':'选择资源后点击“预览转换”。'}}</p></div>
   </section>
  </div>
  <p v-else class="workspace-card muted">请先创建或选择一个世界。</p>
@@ -128,29 +128,29 @@ async function remove(k:'book'|'preset'){
 .asset-row svg{flex:none;color:var(--muted)}
 .asset-text small{display:block;overflow-wrap:anywhere}
 .resource-card,.import-card,.preview{padding:20px;border:1px solid var(--line-soft);background:var(--surface);border-radius:var(--radius-sm);min-width:0}
-.card-heading{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.card-heading{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .card-heading svg{flex:none;color:var(--muted)}
-.card-heading h2{font-size:1.08rem}
+.card-heading h2{font-size:16px}
 .asset-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line-soft);margin-top:12px;padding-top:12px}
 .asset-text{flex:1;min-width:90px}
 .import-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:16px}
 .import-card fieldset{border:0;padding:0;margin:12px 0 0;min-width:0}
-.import-card label{display:grid;gap:6px;margin:14px 0 8px;font-weight:600;min-width:0}
+.import-card label{display:grid;gap:8px;margin:16px 0 8px;font-weight:500;min-width:0}
 .import-card input,.import-card select,.import-card textarea{width:100%;min-width:0}
-.import-card textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.84rem;overflow-wrap:anywhere}
-.target-note{font-size:.87rem;color:var(--muted);background:var(--panel);padding:12px;border-radius:var(--radius-sm)}
-.input-meta{text-align:right;font-size:.8rem}
-.form-actions{border-top:1px solid var(--line-soft);padding-top:16px;margin-top:18px;display:flex;justify-content:flex-end}
+.import-card textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}
+.target-note{font-size:12px;color:var(--muted);background:var(--panel);padding:12px;border-radius:var(--radius-sm)}
+.input-meta{text-align:right;font-size:12px}
+.form-actions{border-top:1px solid var(--line-soft);padding-top:16px;margin-top:20px;display:flex;justify-content:flex-end}
 .preview-content{display:grid;gap:12px;margin-top:16px;min-width:0}
 .preview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.preview-metrics>div{display:grid;background:var(--panel);border-radius:var(--radius-sm);padding:10px}
-.preview-metrics strong{font-size:1.1rem}
+.preview-metrics>div{display:grid;background:var(--panel);border-radius:var(--radius-sm);padding:12px}
+.preview-metrics strong{font-size:16px}
 .preview-empty{display:grid;place-items:center;text-align:center;gap:12px;min-height:220px;color:var(--muted)}
-.preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto;padding:10px;background:var(--panel);border-radius:var(--radius-sm)}
-.preview details{border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:4px 10px;min-width:0}
+.preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto;padding:12px;background:var(--panel);border-radius:var(--radius-sm)}
+.preview details{border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:4px 12px;min-width:0}
 .preview summary{cursor:pointer;padding-block:8px}
 .preview ol,.preview ul{margin:0;padding-left:20px}
-.preview li{margin:6px 0;overflow-wrap:anywhere}
+.preview li{margin:8px 0;overflow-wrap:anywhere}
 @media(max-width:1100px){.import-layout{grid-template-columns:1fr}}
-@media(max-width:580px){.resource-card,.import-card,.preview{padding:14px}.preview-empty{min-height:140px}}
+@media(max-width:580px){.resource-card,.import-card,.preview{padding:16px}.preview-empty{min-height:140px}}
 </style>

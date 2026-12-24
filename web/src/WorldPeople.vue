@@ -104,16 +104,16 @@ onUnmounted(()=>{++epoch})
  <header class="workspace-title"><h1>世界与笔友</h1><p>管理世界语言、背景和角色设定。已有通信记录不会因修改设定而改变。</p></header>
  <div class="directory-workspace">
   <aside class="workspace-card directory" aria-label="选择世界与笔友">
-   <div class="directory-head"><div class="directory-title"><Globe2 :size="18"/><h2>世界</h2></div><button v-if="current" type="button" class="icon-button" aria-label="新建世界" title="新建世界" :disabled="locked||busy" @click="begin('新建世界')"><Plus :size="19"/></button></div>
+   <div class="directory-head"><div class="directory-title"><Globe2 :size="18"/><h2>世界</h2></div><button v-if="current" type="button" class="icon-button" aria-label="新建世界" title="新建世界" :disabled="locked||busy" @click="begin('新建世界')"><Plus :size="18"/></button></div>
    <label>当前世界<select aria-label="工作区世界" :value="world" :disabled="locked||busy" @change="selectWorld(Number(($event.target as HTMLSelectElement).value))">
     <option value="0" disabled>请选择世界</option>
     <option v-for="item in worlds" :key="item.id" :value="item.id">{{item.name}}</option>
    </select></label>
    <p v-if="!worlds.length" class="muted">尚无世界，可创建第一个世界。</p>
-   <div class="directory-head contacts-head"><div class="directory-title"><Users :size="18"/><h2>笔友</h2><small>{{people.length}}</small></div><button v-if="selected" type="button" class="icon-button" title="添加笔友" aria-label="添加笔友" :disabled="!current||locked||busy" @click="begin('添加笔友')"><Plus :size="19"/></button></div>
+   <div class="directory-head contacts-head"><div class="directory-title"><Users :size="18"/><h2>笔友</h2><small>{{people.length}}</small></div><button v-if="selected" type="button" class="icon-button" title="添加笔友" aria-label="添加笔友" :disabled="!current||locked||busy" @click="begin('添加笔友')"><Plus :size="18"/></button></div>
    <div v-if="people.length" class="contact-list">
     <button v-for="p in people" :key="p.id" type="button" class="contact-row" :aria-current="p.id===selected?.id?'true':undefined" :disabled="locked||busy" @click="selectPerson(p.id)">
-     <UserRound :size="18"/><span>{{p.name}}</span><ArrowRight v-if="p.id===selected?.id" :size="15"/>
+     <UserRound :size="18"/><span>{{p.name}}</span><ArrowRight v-if="p.id===selected?.id" :size="16"/>
     </button>
    </div>
    <p v-else class="muted">{{current?'这个世界还没有笔友。':'请先选择一个世界。'}}</p>
@@ -152,7 +152,7 @@ onUnmounted(()=>{++epoch})
     <section v-if="selected" class="workspace-card person-detail">
      <header class="detail-header"><div><small class="detail-label">笔友设定</small><h2>{{selected.name}}</h2></div><button type="button" class="outline" :disabled="locked" @click="begin('编辑笔友')"><Pencil :size="16"/>编辑笔友</button></header>
      <div class="detail-text"><h3>人物设定</h3><p>{{selected.persona}}</p></div>
-     <div class="detail-actions"><span class="muted">{{selected.configured?'投递模型已配置':'尚未配置投递模型'}}</span><button class="primary" type="button" :disabled="locked" @click="emit('openMailbox',selected.id)"><Mail :size="17"/>打开此笔友信箱</button></div>
+     <div class="detail-actions"><span class="muted">{{selected.configured?'投递模型已配置':'尚未配置投递模型'}}</span><button class="primary" type="button" :disabled="locked" @click="emit('openMailbox',selected.id)"><Mail :size="18"/>打开此笔友信箱</button></div>
     </section>
     <section v-else class="workspace-card no-contact">
      <div><h2>{{people.length?'选择笔友':'添加第一位笔友'}}</h2><p class="muted">{{people.length?'从左侧列表选择笔友以查看其设定。':'创建角色设定后，即可进入其信箱开始通信。'}}</p></div>
@@ -163,7 +163,7 @@ onUnmounted(()=>{++epoch})
     </section>
    </template>
    <section v-else class="workspace-card simple-empty world-empty">
-    <Globe2 :size="28" :stroke-width="1.5"/><h2 ref="detailHeading" tabindex="-1">{{worlds.length?'选择一个世界':'创建第一个世界'}}</h2>
+    <Globe2 :size="32" :stroke-width="1.5"/><h2 ref="detailHeading" tabindex="-1">{{worlds.length?'选择一个世界':'创建第一个世界'}}</h2>
     <p class="muted">{{worlds.length?'请在左侧选择现有世界，或创建新世界。':'世界设定为其中的笔友提供语言和故事背景。'}}</p>
     <button class="primary" type="button" :disabled="locked" @click="begin('新建世界')"><Plus :size="16"/>新建世界</button>
    </section>
@@ -175,16 +175,16 @@ onUnmounted(()=>{++epoch})
 
 <style scoped>
 .world-people{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.directory-workspace{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:18px;align-items:start}
+.directory-workspace{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:20px;align-items:start}
 .directory,.directory-main{min-width:0}
 .directory{padding:12px}
-.directory-head,.directory-title,.detail-header,.resource-link,.no-contact,.detail-actions{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.directory-head,.directory-title,.detail-header,.resource-link,.no-contact,.detail-actions{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
 .directory-title{justify-content:flex-start;min-width:0}
 .directory-title svg{color:var(--muted);flex:none}
 .directory-title h2,.resource-link h2,.no-contact h2{font-size:16px}
 .contacts-head{padding-top:12px;margin-top:16px;border-top:1px solid var(--line-soft)}
-.contact-list{display:grid;gap:4px;max-height:56dvh;overflow:auto;margin-top:6px;padding:4px}
-.contact-row{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;border-color:transparent;background:transparent;width:100%}
+.contact-list{display:grid;gap:4px;max-height:56dvh;overflow:auto;margin-top:8px;padding:4px}
+.contact-row{display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;border-color:transparent;background:transparent;width:100%}
 .contact-row span{flex:1;min-width:0;overflow-wrap:anywhere}
 .contact-row[aria-current=true]{background:var(--selected);color:var(--selected-ink)}
 .contact-row svg{flex:none}
@@ -195,17 +195,17 @@ onUnmounted(()=>{++epoch})
 .detail-label{display:block;margin-bottom:4px}
 .metadata{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:16px 0;border-bottom:1px solid var(--line-soft)}
 .metadata dt{color:var(--muted);font-size:13px}
-.metadata dd{margin:3px 0 0;font-weight:600}
+.metadata dd{margin:4px 0 0;font-weight:500}
 .detail-text{padding-top:16px}
 .detail-text h3{font-size:14px}
 .detail-text p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto}
 .detail-text+.detail-text{border-top:1px solid var(--line-soft);margin-top:12px}
-.detail-actions{border-top:1px solid var(--line-soft);padding-top:12px;margin-top:14px}
+.detail-actions{border-top:1px solid var(--line-soft);padding-top:12px;margin-top:16px}
 .resource-link>div,.no-contact>div{min-width:0;flex:1 1 160px}
-.form-fields{display:grid;gap:14px;margin-top:16px}
+.form-fields{display:grid;gap:16px;margin-top:16px}
 .form-fields p{margin-block:0}
 .form-fields textarea{min-height:100px;max-height:none}
-.form-actions{border-top:1px solid var(--line-soft);padding-top:14px}
+.form-actions{border-top:1px solid var(--line-soft);padding-top:16px}
 .world-empty{max-width:none}
 @media(max-width:840px){.directory-workspace{grid-template-columns:1fr;gap:0}.contact-list{max-height:200px}.directory{margin-bottom:16px}}
 @media(max-width:480px){.metadata{grid-template-columns:1fr}.detail-header button{margin-left:0}.detail-actions button{width:100%}}

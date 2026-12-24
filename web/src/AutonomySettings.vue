@@ -102,7 +102,7 @@ onUnmounted(()=>{++epoch})
   <p v-if="state.needs_rebind" class="banner danger" role="alert">原授权的模型连接已经变化，新的自主请求未获授权。请核对下方目标，重新确认后才能启用。</p>
   <nav class="role-tabs" aria-label="自主笔友工作区">
    <button type="button" :aria-pressed="area==='settings'" @click="area='settings'"><SlidersHorizontal :size="18"/>活动设置</button>
-   <button type="button" :aria-pressed="area==='debug'" @click="area='debug'"><Activity :size="18"/>角色调试 · 记忆、日记、计划与事件</button>
+   <button type="button" :aria-pressed="area==='debug'" @click="area='debug'"><Activity :size="18"/>角色调试</button>
   </nav>
   <div v-if="area==='settings'" class="agency-settings">
    <form class="workspace-card settings-card" @submit.prevent="save">
@@ -119,7 +119,7 @@ onUnmounted(()=>{++epoch})
     </fieldset>
    </form>
    <section class="workspace-card settings-card target-card">
-    <div class="card-heading"><ShieldCheck :size="19"/><h2>投递与授权</h2></div>
+    <div class="card-heading"><ShieldCheck :size="18"/><h2>投递与授权</h2></div>
     <template v-if="state.target?.configured"><small>当前可用目标</small><strong>{{state.target.name}} · {{state.target.model}}</strong><p class="muted">{{state.target.base_url}}</p></template>
     <p v-else class="muted">尚无可用目标，请先在模型配置里为此笔友选择连接。</p>
     <p class="hint">启用自主活动时需确认当前模型连接。模型可能接收已授权的近期历史及角色状态；连接变更后将重新确认。</p>
@@ -128,7 +128,7 @@ onUnmounted(()=>{++epoch})
   <section v-else class="workspace-card diagnostics" aria-label="角色调试">
    <header><h2>角色调试</h2><p class="muted">查看内部状态不会自动调用模型。听说和推测属于角色视角，不等于事实。</p></header>
    <nav class="diagnostic-nav" aria-label="调试分类">
-    <button v-for="item in diagnosticItems" :key="item.id" type="button" :aria-pressed="diagnostic===item.id" @click="diagnostic=item.id"><component :is="item.icon" :size="17"/>{{item.name}}</button>
+    <button v-for="item in diagnosticItems" :key="item.id" type="button" :aria-pressed="diagnostic===item.id" @click="diagnostic=item.id"><component :is="item.icon" :size="18"/>{{item.name}}</button>
    </nav>
    <section v-if="diagnostic==='plans'" aria-label="未来计划" class="diagnostic-content">
     <h3>未来计划</h3>
@@ -165,25 +165,25 @@ onUnmounted(()=>{++epoch})
 </section>
 </template>
 <style scoped>
-.agency-panel{max-width:100%;min-width:0;overflow-wrap:anywhere;display:grid;gap:18px}
+.agency-panel{max-width:100%;min-width:0;overflow-wrap:anywhere;display:grid;gap:20px}
 .role-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .role-header p{margin-top:4px}
 .agency-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line-soft);border-radius:var(--radius-sm);background:var(--surface)}
 .agency-summary>div{display:flex;flex-direction:column;padding:16px;gap:4px;min-width:0}
 .agency-summary>div+div{border-left:1px solid var(--line-soft)}
-.agency-summary strong{font-size:1rem}
+.agency-summary strong{font-size:14px}
 .role-tabs,.diagnostic-nav{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .role-tabs{border-bottom:1px solid var(--line-soft);padding-bottom:8px}
 .role-tabs button,.diagnostic-nav button{background:transparent;border-color:transparent;justify-content:flex-start;text-align:left}
 .role-tabs button[aria-pressed=true],.diagnostic-nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-ink)}
 .agency-settings{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
 .settings-card,.diagnostics{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:20px;min-width:0}
-.settings-card h2,.diagnostics h2{font-size:1.08rem;margin-bottom:4px}
-.settings-card fieldset{padding:0;margin:18px 0 0;border:0;min-width:0}
-.settings-card label{display:grid;gap:6px;margin:12px 0;font-weight:600;min-width:0}
+.settings-card h2,.diagnostics h2{font-size:16px;margin-bottom:4px}
+.settings-card fieldset{padding:0;margin:20px 0 0;border:0;min-width:0}
+.settings-card label{display:grid;gap:8px;margin:12px 0;font-weight:500;min-width:0}
 .settings-card select,.settings-card input{width:100%;display:block}
 .number-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
-.save-row{display:flex;justify-content:flex-end;border-top:1px solid var(--line-soft);padding-top:16px;margin-top:18px}
+.save-row{display:flex;justify-content:flex-end;border-top:1px solid var(--line-soft);padding-top:16px;margin-top:20px}
 .card-heading,.entry-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .target-card>*+*{margin-top:12px}
 .target-card>strong{display:block}
@@ -192,11 +192,11 @@ onUnmounted(()=>{++epoch})
 .diagnostic-content{padding-top:16px;min-width:0}
 .diagnostic-content section+section{margin-top:16px}
 .empty-record{padding:20px 0;color:var(--muted)}
-.entry{border-bottom:1px solid var(--line-soft);padding:15px 0;min-width:0}
+.entry{border-bottom:1px solid var(--line-soft);padding:16px 0;min-width:0}
 .entry:last-child{border-bottom:0}
 .entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
-.note-kind{font-size:.88rem;color:var(--selected-ink);background:var(--selected);border-radius:5px;padding:3px 7px}
+.note-kind{font-size:12px;color:var(--selected-ink);background:var(--selected);border-radius:5px;padding:4px 8px}
 .status-message{color:var(--muted);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:12px;background:var(--surface)}
 @media(max-width:1000px){.agency-settings{grid-template-columns:1fr}}
-@media(max-width:580px){.agency-summary{grid-template-columns:1fr 1fr}.agency-summary>div{padding:12px}.agency-summary>div:first-child{grid-column:1/-1}.agency-summary>div+div{border-left:0;border-top:1px solid var(--line-soft)}.agency-summary>div:last-child{border-left:1px solid var(--line-soft)}.number-fields{grid-template-columns:1fr;gap:0}.settings-card,.diagnostics{padding:14px}.role-tabs button{width:100%}}
+@media(max-width:580px){.agency-summary{grid-template-columns:1fr 1fr}.agency-summary>div{padding:12px}.agency-summary>div:first-child{grid-column:1/-1}.agency-summary>div+div{border-left:0;border-top:1px solid var(--line-soft)}.agency-summary>div:last-child{border-left:1px solid var(--line-soft)}.number-fields{grid-template-columns:1fr;gap:0}.settings-card,.diagnostics{padding:16px}.role-tabs button{width:100%}}
 </style>

@@ -74,7 +74,7 @@ async def main():
                         state=(await client.get(f"/api/agency/{person}")).json()
                         assert not state["plans"] and state["events"][0]["state"]=="interrupted"
                         await open_setting(page,"自主笔友")
-                        await page.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
+                        await page.get_by_role("button",name="角色调试",exact=True).click()
                         await expect(page.get_by_text("当前没有计划。")).to_be_visible()
                         await page.get_by_role("button",name="执行记录",exact=True).click()
                         await expect(page.get_by_text("interrupted",exact=True)).to_be_visible()

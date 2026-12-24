@@ -100,11 +100,11 @@ onMounted(()=>run(refresh))
   <aside class="connection-sources workspace-card" aria-label="已保存的模型连接">
    <div class="section-head"><h2>连接列表</h2><span class="count">{{providers.length}}</span></div>
    <fieldset class="source-controls" :disabled="busy">
-    <button class="outline full add-source" type="button" :aria-pressed="selected==='new'" @click="select('new')"><Plus :size="17"/>新增连接</button>
+    <button class="outline full add-source" type="button" :aria-pressed="selected==='new'" @click="select('new')"><Plus :size="18"/>新增连接</button>
     <div class="source-list">
      <button v-for="p in providers" :key="p.ref" class="source-row" type="button" :class="{on:selected===p.ref}" :aria-current="selected===p.ref?'true':undefined" @click="select(p.ref)">
       <Server :size="18"/>
-      <span class="source-text"><strong>{{p.name}}</strong><small>{{p.model||'未指定模型'}}</small><small class="source-status" :class="{configured:p.configured}"><CheckCircle2 v-if="p.configured" :size="14"/><AlertCircle v-else :size="14"/>{{p.configured?'可用':'未配置'}}</small></span>
+      <span class="source-text"><strong>{{p.name}}</strong><small>{{p.model||'未指定模型'}}</small><small class="source-status" :class="{configured:p.configured}"><CheckCircle2 v-if="p.configured" :size="16"/><AlertCircle v-else :size="16"/>{{p.configured?'可用':'未配置'}}</small></span>
      </button>
      <p v-if="!providers.length" class="hint">尚无已保存的连接。</p>
     </div>
@@ -152,7 +152,7 @@ onMounted(()=>run(refresh))
   </fieldset>
   <fieldset :disabled="busy" class="workspace-card route-card">
    <legend class="sr-only">对话与角色决策</legend>
-   <div class="route-head"><Server :size="20"/><div><h2>对话与角色决策</h2><p class="hint">负责普通回信和自主笔友的判断。未设全局时使用启动环境。</p></div></div>
+   <div class="route-head"><Server :size="18"/><div><h2>对话与角色决策</h2><p class="hint">负责普通回信和自主笔友的判断。未设全局时使用启动环境。</p></div></div>
    <p class="effective-value">当前生效 · {{activeConversation}}</p>
    <div class="form-actions route-actions">
     <label>使用配置<select v-model="binding"><option v-if="scope!=='default'" value="inherit">跟随全局默认</option><option value="none">暂停新信</option><option v-for="p in providers" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}} · {{p.configured?'可用':'未配置'}}</option></select></label>
@@ -161,7 +161,7 @@ onMounted(()=>run(refresh))
   </fieldset>
   <fieldset :disabled="busy" class="workspace-card route-card">
    <legend class="sr-only">记忆整理</legend>
-   <div class="route-head"><Route :size="20"/><div><h2>记忆整理</h2><p class="hint">可使用独立模型整理角色记忆。</p></div></div>
+   <div class="route-head"><Route :size="18"/><div><h2>记忆整理</h2><p class="hint">可使用独立模型整理角色记忆。</p></div></div>
    <p class="effective-value">当前生效 · {{activeMemory}}</p>
    <p class="hint">独立模型在普通与自主来信处理成功后接收本次原信、回信或行动和相关旧记忆。每封最多额外调用一次，单独计费。失败不影响已保存的回信。</p>
    <div class="form-actions route-actions">
@@ -170,7 +170,7 @@ onMounted(()=>run(refresh))
    </div>
   </fieldset>
   <section class="workspace-card route-card">
-   <div class="section-head"><div class="route-head"><BookOpen :size="20"/><div><h2>历史信件复盘</h2><p class="hint">指导模型全局独立设置，仅在主动复盘时调用。</p></div></div><button class="outline" type="button" :disabled="busy" @click="emit('study')">选择指导模型 <ArrowRight :size="16"/></button></div>
+   <div class="section-head"><div class="route-head"><BookOpen :size="18"/><div><h2>历史信件复盘</h2><p class="hint">指导模型全局独立设置，仅在主动复盘时调用。</p></div></div><button class="outline" type="button" :disabled="busy" @click="emit('study')">选择指导模型 <ArrowRight :size="16"/></button></div>
   </section>
  </section>
  </template>
@@ -183,20 +183,20 @@ onMounted(()=>run(refresh))
 .connection-grid{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:16px;align-items:start}
 .connection-grid>*{min-width:0}
 .section-head,.form-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.section-head h2,.route-head h2{font-size:1.05rem}
-.count{font-size:.78rem;color:var(--muted)}
+.section-head h2,.route-head h2{font-size:14px}
+.count{font-size:12px;color:var(--muted)}
 .source-controls,.plain-fields{border:0;padding:0;margin:0;min-width:0}
-.add-source{margin:14px 0 10px}
-.source-list{display:flex;flex-direction:column;gap:3px}
-.source-row{display:flex;align-items:flex-start;justify-content:flex-start;text-align:left;gap:10px;border:1px solid transparent;background:transparent;padding:10px;width:100%;min-width:0;font-weight:500}
-.source-row>svg{margin-top:3px;color:var(--muted)}
+.add-source{margin:16px 0 12px}
+.source-list{display:flex;flex-direction:column;gap:4px}
+.source-row{display:flex;align-items:flex-start;justify-content:flex-start;text-align:left;gap:12px;border:1px solid transparent;background:transparent;padding:12px;width:100%;min-width:0;font-weight:500}
+.source-row>svg{margin-top:4px;color:var(--muted)}
 .source-row.on{background:var(--selected);color:var(--selected-ink);border-color:var(--line)}
 .source-text{display:grid;flex:1;gap:2px;min-width:0;overflow-wrap:anywhere}
 .source-text small{line-height:1.4}
-.source-status{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:.78rem;max-width:100%;flex:none}
+.source-status{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:12px;max-width:100%;flex:none}
 .source-status.configured{color:var(--primary)}
 .source-select{display:none;margin-top:8px}
-.detail-head{align-items:flex-start;border-bottom:1px solid var(--line-soft);padding-bottom:14px}
+.detail-head{align-items:flex-start;border-bottom:1px solid var(--line-soft);padding-bottom:16px}
 .detail-head>div{min-width:0;flex:1}
 .detail-head p{margin-top:4px}
 .form-group{padding-block:12px;border-bottom:1px solid var(--line-soft)}
@@ -206,32 +206,32 @@ onMounted(()=>run(refresh))
 .form-group label:not(:has(input[type=checkbox])) input{margin:0}
 .form-group .checkbox-label{justify-content:flex-end}
 .form-group .hint{text-align:left}
-@media(max-width:760px){.form-group label:not(:has(input[type=checkbox])){grid-template-columns:1fr;gap:6px;padding:6px 0;min-height:0}.form-group .checkbox-label{justify-content:flex-start}}
+@media(max-width:760px){.form-group label:not(:has(input[type=checkbox])){grid-template-columns:1fr;gap:8px;padding:8px 0;min-height:0}.form-group .checkbox-label{justify-content:flex-start}}
 .checkbox-label{font-weight:500}
-.form-group .hint,.readonly-note{margin-top:10px}
-.form-actions{justify-content:flex-start;margin-top:15px}
+.form-group .hint,.readonly-note{margin-top:12px}
+.form-actions{justify-content:flex-start;margin-top:16px}
 .delete-connection{margin-left:auto;color:var(--danger)}
 .routing-layout{display:grid;gap:0;padding:0 20px;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius)}
-.routing-layout .workspace-card{min-width:0;margin:0;background:transparent;box-shadow:none;border:none;border-radius:0;border-bottom:1px solid var(--line-soft);padding:18px 0}
+.routing-layout .workspace-card{min-width:0;margin:0;background:transparent;box-shadow:none;border:none;border-radius:0;border-bottom:1px solid var(--line-soft);padding:20px 0}
 .routing-layout .workspace-card:last-child{border-bottom:0}
 .route-card:has(.route-actions){display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,340px);gap:4px 24px;align-items:start}
 .route-card:has(.route-actions)>:not(.route-actions){grid-column:1}
 .route-card .route-actions{grid-column:2;grid-row:1/4;align-self:center;display:grid;justify-content:stretch;gap:8px;margin:0}
 .route-card .route-actions label{max-width:none}
 .route-card .route-actions button{justify-self:end}
-.route-card .effective-value{justify-self:start;margin:4px 0;background:var(--panel);padding:6px 10px}
+.route-card .effective-value{justify-self:start;margin:4px 0;background:var(--panel);padding:8px 12px}
 .route-card>p.hint{margin:4px 0}
 @media(max-width:760px){.routing-layout{padding:0 12px}.route-card:has(.route-actions){grid-template-columns:1fr;gap:8px}.route-card .route-actions{grid-column:1;grid-row:auto}.route-card .route-actions button{justify-self:stretch}}
 .route-scope .section-head{align-items:center}
 .route-scope label{min-width:min(230px,100%);max-width:100%;flex:0 1 270px}
 .route-scope .section-head>div{flex:1 1 200px;min-width:0}
-.route-head{display:flex;align-items:flex-start;gap:10px;min-width:0}
-.route-head>svg{flex:none;color:var(--primary);margin-top:3px}
+.route-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.route-head>svg{flex:none;color:var(--primary);margin-top:4px}
 .route-head p{margin-top:4px}
-.effective-value{font-size:13px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--panel);margin:14px 0 10px}
+.effective-value{font-size:13px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--panel);margin:16px 0 12px}
 .route-actions{align-items:flex-end;justify-content:flex-end}
 .route-actions label{flex:1 1 260px;min-width:0;max-width:480px}
-.notice{margin-top:14px;color:var(--text);font-size:.9rem}
+.notice{margin-top:16px;color:var(--text);font-size:13px}
 .notice.failure{color:var(--danger)}
 .load-state{display:grid;justify-items:start;gap:12px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
