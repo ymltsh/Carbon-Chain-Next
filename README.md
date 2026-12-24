@@ -18,8 +18,10 @@ Carbon Chain Next 是一款可以自己部署的 AI 角色扮演应用。你可�
 你决定那里的「大陆通用语」读起来是英语、日语，还是自己的母语。写信时，可以问一句港口的雾散了没有，也可以讲讲你今天在地球上遇到的事。
 
 <p align="center">
-  <img src=".github/assets/writing.png" width="880" alt="Carbon Chain Next 写信界面，一封写给港口音乐学院学生 Eleanor 的信">
+  <img src="docs/ui-preview/04-mailbox-dark.png" width="880" alt="Carbon Chain Next 通讯录、信件列表和深色阅读界面（合成测试资料）">
 </p>
+
+[查看明暗主题、开始指南、设置与移动阅读设计及验收](docs/UI_DESIGN.md)。上图为隔离测试合成资料。
 
 ## 寄出第一封信
 
@@ -67,7 +69,7 @@ python3 -m venv .venv
 .venv/bin/python -m app.main
 ```
 
-打开 [本机信箱](http://127.0.0.1:8765)。在页面顶部「模型配置」新增连接，并在「按场景选择模型」设置全局默认或为笔友单独绑定；也可使用[启动环境](docs/DEPLOYMENT.md#模型配置)。**寄信需要模型名称和密钥。** 未配置时仍能创建世界和笔友、读旧信、写草稿。默认单程 30 分钟，往返至少一小时。想缩短等待时间，可在启动前设置 `export NEXT_DELAY=30`，单位为秒。
+打开 [本机信箱](http://127.0.0.1:8765)。在页面顶部「设置」→「模型配置」新增连接，并在「按场景选择模型」设置全局默认或为笔友单独绑定；也可使用[启动环境](docs/DEPLOYMENT.md#模型配置)。**寄信需要模型名称和密钥。** 未配置时仍能创建世界和笔友、读旧信、写草稿。默认单程 30 分钟，往返至少一小时。想缩短等待时间，可在启动前设置 `export NEXT_DELAY=30`，单位为秒。
 
 [模型地址与密钥](docs/DEPLOYMENT.md#模型配置) · [局域网访问](docs/DEPLOYMENT.md#局域网访问) · [信件迟迟未到](docs/LETTERS.md#回信为什么还没到)
 
