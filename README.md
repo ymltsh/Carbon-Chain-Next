@@ -57,7 +57,7 @@ Carbon Chain Next 是一款可以自己部署的 AI 角色扮演应用。你可�
 准备 Python 3.12 或 3.13、Node.js 22.12+ 或 24、npm 和 Git。以下命令适用于 Linux 的 Bash 终端。
 
 ```bash
-git clone --branch sol/m1-mailbox-recovery https://github.com/ymltsh/Carbon-Chain-Next.git
+git clone https://github.com/ymltsh/Carbon-Chain-Next.git
 cd Carbon-Chain-Next
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt

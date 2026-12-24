@@ -21,6 +21,7 @@
 
 ## 参与开发
 
+- [信箱刷新性能](INBOX_PERFORMANCE.md) · 分页、条件请求及前后测量
 - [开发与验证](../CONTRIBUTING.md) · 本地构建、测试及提交前检查
 - [技术架构](../ARCHITECTURE.md) · 当前模块、信件生命周期和数据隔离
 - [参考索引](../REFERENCE.md) · 值得研究的外部项目与机制
