@@ -55,8 +55,10 @@ async function apply(){
  try{const r=await props.api('creative/apply',{...payload.value,request:request.value})
   if(!current(token))return
   plan.value=undefined;source.value='';fileKey.value++
-  // Successful write is already confirmed; catalog reload is owned by the shell.
+  // The console remains mounted after apply. Refresh the current resource list
+  // even for an import into the same pen pal; no communication scope change.
   emit('changed',r.person);emit('close')
+  if(current(token))await refresh(token).catch(()=>{if(current(token)){loadFailed.value=true;notice.value='已导入，但未能刷新资源列表。'}})
  }catch(e){if(current(token))notice.value='导入未确认，请保留预览重试。'+String(e)}
  finally{if(current(token))pending.value=false}
 }

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 from playwright.async_api import async_playwright, expect
+from browser_navigation import open_setting,return_mail
 from sqlalchemy import create_engine
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
@@ -56,6 +57,15 @@ async def main():
                     await expect(body).to_contain_text("Newer original 74")
                     await page.locator("nav button").filter(has_text="Old original").click()
                     await expect(body).to_have_text(old)
+                    # Console selection must not replace the reading identifier, offset or draft.
+                    before=page.url
+                    await open_setting(page,"世界与笔友")
+                    await page.get_by_role("region",name="世界与笔友").get_by_role("button",name="Pal B",exact=True).click()
+                    await expect(page.get_by_role("region",name="世界与笔友").get_by_role("heading",name="Pal B",exact=True)).to_be_visible()
+                    await return_mail(page)
+                    await expect(body).to_have_text(old)
+                    await expect(page.locator("nav button").filter(has_text="Old original")).to_be_visible()
+                    assert page.url==before,(page.url,before)
                     await page.get_by_role("button",name="上一页").click()
                     await expect(body).to_have_text(old)
                     await page.wait_for_timeout(4500)
@@ -67,7 +77,7 @@ async def main():
                         conn.execute(letters.update().where(letters.c.id==old_id).values(status="failed"))
                         conn.execute(failures.insert().values(letter=old_id,category="interrupted"))
                         conn.execute(letters.update().where(letters.c.id==late).values(due=int(time.time())-1))
-                    await expect(page.get_by_role("button",name="选择当前模型重新投递")).to_be_visible()
+                    await expect(page.get_by_role("button",name="重新投递",exact=True)).to_be_visible()
                     await expect(body).to_have_text(old)
                     await page.get_by_role("button",name="下一页").click()
                     await expect(page.locator("nav button").filter(has_text="Late lower-ID incoming")).to_be_visible()

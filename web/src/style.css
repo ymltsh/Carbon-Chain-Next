@@ -45,7 +45,7 @@ button:hover:not(:disabled),a:hover{background:var(--panel)}button:disabled{opac
 .nav-group a[aria-current=page]{color:var(--selected-ink);background:var(--selected);font-weight:680}
 .nav-group a[aria-current=page] svg{color:var(--primary)}
 .nav-toggle,.mobile-nav-head,.nav-scrim{display:none}
-.layout{min-width:0}.mail-layout{display:grid;grid-template-columns:210px minmax(0,1fr)}
+.mail-layout{display:grid;min-width:0}
 .address-book{background:color-mix(in srgb,var(--surface) 65%,var(--canvas));border-right:1px solid var(--line-soft);padding:16px 12px;min-width:0;position:sticky;top:57px;height:calc(100dvh - 57px);overflow:auto}
 .aside-title{padding:4px 8px 12px}.aside-title h2{font-size:16px}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:8px;font-size:12px;font-weight:650;color:var(--muted)}
 .contacts-heading{margin-top:16px}.world-select{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding:0 8px;background:var(--surface);border:1px solid var(--control-line);border-radius:var(--radius-sm);min-width:0;max-width:100%}
@@ -80,7 +80,7 @@ main{width:100%;max-width:1600px;padding:24px 24px 40px;margin-inline:auto;min-w
 .letter-status{padding-top:12px}.status-pill{color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px}
 .letter-body{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.85 system-ui,-apple-system,"Segoe UI","Noto Sans CJK SC",sans-serif;max-width:75ch;margin:24px 0;color:var(--text)}
 .letter-actions{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line-soft);padding-top:16px}.reading-empty{display:grid;justify-items:center;gap:12px;padding:60px 0;color:var(--muted);text-align:center}.back-list{display:none}
-.workspace-page,.onboarding{min-width:0;max-width:1250px;margin-inline:auto}.workspace-return{margin-bottom:4px}.workspace-title{margin-bottom:24px;display:grid;gap:6px}.workspace-title p{color:var(--muted);font-size:14px}
+.workspace-page{min-width:0;max-width:1250px;margin-inline:auto}.workspace-title{margin-bottom:24px;display:grid;gap:6px}.workspace-title p{color:var(--muted);font-size:14px}
 .workspace-card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:16px;min-width:0;box-shadow:var(--shadow);margin-bottom:16px}
 .card-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:var(--text)}.card-head svg{color:var(--muted);flex:none}
 .workspace-card p{margin-block:8px}.workspace-card .hint{margin-block:8px}
@@ -90,9 +90,7 @@ main{width:100%;max-width:1600px;padding:24px 24px 40px;margin-inline:auto;min-w
 .config-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,270px);align-items:center;gap:16px;min-height:60px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
 .config-row>div{display:grid;gap:4px;min-width:0}.config-row>label{min-width:0;margin:0}.config-row>label input,.config-row>label select{margin-top:4px}
 .workspace-actions{justify-content:flex-end;margin-top:16px}.scope-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.scope-bar>label{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:8px}.scope-bar select{margin:0}
-.onboarding-steps{display:grid;gap:0;max-width:760px}
-.onboarding-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line-soft)}
-.onboarding-row:last-child{border-bottom:0}.onboarding-row>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.step-icon{width:34px;height:34px;border-radius:8px;background:var(--panel);color:var(--muted);display:grid;place-items:center}.simple-empty{max-width:760px}.intro-skip{margin-top:4px}
+.simple-empty{max-width:760px}
 dialog{max-inline-size:calc(100vw - 24px);inline-size:min(720px,calc(100vw - 24px));max-block-size:calc(100dvh - 24px);overflow:auto;margin:auto;padding:24px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--text);box-shadow:0 16px 48px #0004}
 dialog::backdrop{background:var(--overlay)}.dialog-head,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dialog-head{padding-bottom:12px;border-bottom:1px solid var(--line-soft);margin-bottom:16px}.dialog-head h2{font-size:20px}
@@ -126,8 +124,43 @@ details{min-width:0;overflow-wrap:anywhere}summary{cursor:pointer;min-height:44p
  .mailbox-grid[data-mobile-pane=list] .reader{display:none}.mailbox-grid[data-mobile-pane=reader] .letter-list{display:none}.back-list{display:inline-flex;margin-bottom:12px}
  .reader{padding:16px;min-height:0}.letter-body{margin:20px 0}
  .workspace-title{margin-bottom:16px}.workspace-card{padding:12px}.scope-bar>label{grid-template-columns:1fr;gap:4px}.scope-bar,.field-grid,.config-row{grid-template-columns:1fr;gap:8px}.config-row{align-items:start}
- .onboarding-row{grid-template-columns:34px minmax(0,1fr);gap:8px}.onboarding-row>button{grid-column:2;justify-self:start}
  dialog{padding:16px}
 }
 @media(max-width:360px){main{padding:16px 12px 28px}.brand-name{font-size:13px}.app-header{gap:4px}.brand-mark{display:none}.reader{padding:14px}.workspace-tabs button{padding-inline:7px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Task surfaces: communication is not a nested page in the administration
+   dashboard. It owns one directory, one list/detail workspace, no admin rail. */
+.mail-shell{min-height:calc(100dvh - 57px);grid-template-columns:240px minmax(0,1fr)}
+.mail-shell .address-book{background:var(--surface);padding:20px 16px}
+.mail-shell .section-heading{min-height:32px;padding-left:6px}
+.mail-shell .directory-label{font-size:12px;color:var(--muted);padding:0 6px 6px;display:block}
+.mail-shell .aside-title{padding:2px 6px 16px}
+.mail-shell .mailbox-grid{grid-template-columns:minmax(240px,29%) minmax(0,1fr)}
+.mail-shell .reader{min-height:400px}
+.mail-shell .letter-body{max-width:78ch}
+.surface-switch{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--control-line);border-radius:var(--radius-sm);font-weight:580;text-decoration:none;max-width:100%;color:var(--text);overflow-wrap:anywhere}
+.surface-switch.primary{border-color:var(--primary);color:var(--primary-text)}
+.surface-switch.primary:hover{background:color-mix(in srgb,var(--primary) 89%,var(--text))}
+.surface-switch.quiet{border-color:transparent;color:var(--primary)}
+.mail-header .surface-switch{font-size:13px}
+.mail-empty{min-height:min(420px,58dvh);display:grid;align-content:center;justify-items:center;gap:12px;padding:36px 18px;text-align:center;color:var(--muted)}
+.mail-empty h1,.mail-empty h2{color:var(--text)}
+.mail-empty>svg{color:var(--muted)}
+.mail-empty>p{max-width:42ch}
+@media(min-width:961px) and (max-width:1120px){
+ .mail-shell{display:grid;grid-template-columns:208px minmax(0,1fr)}
+ .mail-shell .address-book{padding:16px 12px;position:sticky;top:57px;height:calc(100dvh - 57px);overflow:auto;border-right:1px solid var(--line-soft);border-bottom:0}
+ .mail-shell .mobile-address-toggle{display:none}.mail-shell .address-content,.mail-shell .aside-title{display:block}.mail-shell .pal-list{display:grid;grid-template-columns:1fr}
+}
+@media(max-width:960px){
+ .mail-shell{display:block}.mail-shell .address-book{padding:6px 12px}
+ .mail-shell .section-heading{min-height:28px}.mail-shell .directory-label{padding-top:4px}
+}
+@media(max-width:760px){
+ .mail-header .header-tools{gap:2px}
+ .mail-header .surface-switch{padding-inline:9px}
+ .mail-shell .reader{min-height:0}
+ .mail-shell .mailbox-grid{display:block}
+ .mail-empty{min-height:250px}
+}

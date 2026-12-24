@@ -152,11 +152,11 @@ function label(l:Pick<Summary,'status'|'due'|'needs_route'>){
  if(l.status==='incoming')return '来信'
  if(l.status==='no_reply')return '笔友未回信'
  if(l.status==='deferred')return '笔友暂缓回信'
- if(l.status==='waiting_budget')return '等待自主预算'
- if(l.status==='waiting_actor')return '自主生成暂停'
- if(l.needs_route||l.status==='paused_provider')return '等待选择投递目标'
- if(l.status==='generating')return '正在生成回信'
- if(l.status==='failed')return '回信生成失败'
+ if(l.status==='waiting_budget')return '等待回信额度'
+ if(l.status==='waiting_actor')return '回信已暂停'
+ if(l.needs_route||l.status==='paused_provider')return '等待重新投递'
+ if(l.status==='generating')return '正在写回信'
+ if(l.status==='failed')return '回信未完成'
  return l.due>now.value?'投递中':'已送达'
 }
 

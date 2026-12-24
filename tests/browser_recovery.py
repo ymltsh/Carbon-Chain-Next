@@ -68,7 +68,7 @@ async def main():
                         await page.goto(origin)
                         await page.locator("nav button").filter(has_text="Interrupted fixture original").click()
                         await expect(page.get_by_text("生成期间投递中断",exact=False)).to_be_visible()
-                        await expect(page.get_by_role("button",name="选择当前模型重新投递")).to_be_disabled()
+                        await expect(page.get_by_role("button",name="重新投递",exact=True)).to_be_disabled()
                         rows=(await client.get(f"/api/letters/{person}/page")).json()["rows"]
                         assert len(rows)==1 and rows[0]["status"]=="failed" and rows[0]["failure"]=="interrupted"
                         state=(await client.get(f"/api/agency/{person}")).json()
