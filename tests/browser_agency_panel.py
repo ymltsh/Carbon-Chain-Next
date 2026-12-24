@@ -4,6 +4,7 @@ Runs the production frontend through a temporary real mailbox and a browser
 route fixture for the agency contract; no live provider or worker calls.
 Build web first. The backend's own tests cover real agency transitions.
 """
+from browser_navigation import open_setting
 import asyncio
 import copy
 import os
@@ -59,7 +60,7 @@ async def check_panel(page, person=1):
         model_calls.append(route.request.url)
         await route.abort()
     await page.route("**/chat/completions",block_external)
-    await page.get_by_role("button",name="自主笔友",exact=True).click()
+    await open_setting(page,"自主笔友")
     panel=page.get_by_role("region",name="自主笔友设置")
     await expect(panel.get_by_text("当前：关闭自主活动",exact=False)).to_be_visible()
     await expect(panel.get_by_text("Synthetic hearsay")).not_to_be_visible()

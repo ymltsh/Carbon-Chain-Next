@@ -1,4 +1,5 @@
 """Actual M2 API and browser against a synthetic, loopback-only model server."""
+from browser_navigation import open_setting
 import asyncio
 import json
 import os
@@ -67,8 +68,8 @@ async def main():
                     browser=await pw.chromium.launch(executable_path=os.getenv("CHROMIUM_BIN") or shutil.which("chromium"))
                     page=await browser.new_page();await page.goto(origin)
                     panel=page.get_by_role("region",name="自主笔友设置")
-                    open_panel=page.get_by_role("button",name="自主笔友",exact=True)
-                    await open_panel.click()
+
+                    await open_setting(page,"自主笔友")
                     await expect(panel.get_by_text("当前：关闭自主活动",exact=False)).to_be_visible()
                     await panel.get_by_label("活动模式").select_option("on")
                     page.once("dialog",lambda d:d.accept())
@@ -88,7 +89,7 @@ async def main():
                     assert original in [m["content"] for m in messages if m["role"]=="user"]
                     assert "本次触发：letter" in str(messages) and hidden not in str(messages)
                     assert (await client.get(f"/api/letters/{other}/page")).json()["rows"]==[]
-                    await open_panel.click()
+                    await open_setting(page,"自主笔友")
                     await expect(panel.get_by_text(memory)).not_to_be_visible()
                     await panel.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
                     for record in (memory,diary,status,plan):await expect(panel.get_by_text(record,exact=True)).to_be_visible()

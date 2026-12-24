@@ -1,4 +1,5 @@
 """P1 real UI acceptance on an isolated synthetic interrupted database."""
+from browser_navigation import open_setting
 import asyncio
 import os
 import socket
@@ -72,7 +73,7 @@ async def main():
                         assert len(rows)==1 and rows[0]["status"]=="failed" and rows[0]["failure"]=="interrupted"
                         state=(await client.get(f"/api/agency/{person}")).json()
                         assert not state["plans"] and state["events"][0]["state"]=="interrupted"
-                        await page.get_by_role("button",name="自主笔友",exact=True).click()
+                        await open_setting(page,"自主笔友")
                         await page.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
                         await expect(page.get_by_text("当前没有计划。")).to_be_visible()
                         await expect(page.get_by_text("interrupted",exact=True)).to_be_visible()

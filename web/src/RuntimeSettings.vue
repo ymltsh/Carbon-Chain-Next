@@ -63,5 +63,5 @@ onMounted(()=>run(load))
  <p v-if="notice" role="status">{{notice}}</p>
 </section></template>
 <style scoped>
-fieldset{border:1px solid #7776;margin:1rem 0;padding:1rem}label{display:block;margin:.5rem 0}input[type=checkbox]{width:auto}button{border:1px solid #7776;border-radius:.4rem;padding:.3rem .65rem}
+fieldset{border:1px solid var(--line);margin:1rem 0;padding:1rem}label{display:block;margin:.5rem 0}input[type=checkbox]{width:auto}button{border:1px solid var(--line);border-radius:.4rem;padding:.3rem .65rem}
 </style>

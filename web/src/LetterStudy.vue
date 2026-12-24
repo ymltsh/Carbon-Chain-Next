@@ -82,7 +82,7 @@ defineExpose({settings:()=>open('settings'),review:(person:number,letter:number,
 </dialog>
 </template>
 <style scoped>
-.study{max-width:38rem}.study fieldset{padding:1rem;border:1px solid #8886}.study label{display:block;margin:.65rem 0}
-.study select{max-width:100%;display:block}.study button{border:1px solid #8886;border-radius:.4rem;padding:.35rem .65rem}
+.study{max-width:100%}.study fieldset{padding:1rem;border:1px solid var(--line)}.study label{display:block;margin:.65rem 0}
+.study select{max-width:100%;display:block}.study button{border:1px solid var(--line);border-radius:.4rem;padding:.35rem .65rem}
 .original,.notes{white-space:pre-wrap;overflow-wrap:anywhere}.original{max-height:12rem;overflow:auto}.notes{margin:.6rem 0 1.3rem}
 </style>

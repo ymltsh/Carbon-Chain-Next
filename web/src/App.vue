@@ -1,29 +1,18 @@
 <script setup lang="ts">
-import {ref, computed, onMounted, onUnmounted} from 'vue'
+import {ref, computed, nextTick, watch, onMounted, onUnmounted} from 'vue'
+import {Orbit, Plus, Mail, Feather, Globe2, Settings, Sun, Moon, ChevronDown, ArrowLeft, ArrowRight, Inbox, BookOpen, CircleCheck, Dot, PenLine, Users, Check, RefreshCw} from 'lucide-vue-next'
 import LetterStudy from './LetterStudy.vue'
 import AutonomySettings from './AutonomySettings.vue'
 import ModelSettings from './ModelSettings.vue'
 import RuntimeSettings from './RuntimeSettings.vue'
 import CreativeImport from './CreativeImport.vue'
-import {loadDraft, changeDraft, acknowledge, type Draft} from './drafts'
-import {Orbit, Plus, Mail, Feather, Globe2} from 'lucide-vue-next'
-interface World {id:number; name:string;language:string;render:string;lore:string;identity:string}
-interface Person {id:number;world:number;name:string;persona:string;configured:boolean}
-interface Letter {id:number;request:string|null;reply_to:number|null;sent:number;due:number;body:string;status:string;failure:string|null;needs_route:boolean}
-const catalog=ref<{mailbox:string;worlds:World[];people:Person[];configured:boolean;delay:number}>({mailbox:'',worlds:[],people:[],configured:false,delay:0})
-const world=ref(0), person=ref(0), busy=ref(false), error=ref(''), ready=ref(false)
-const worlds=computed(()=>catalog.value.worlds), current=computed(()=>worlds.value.find(w=>w.id===world.value))
-const people=computed(()=>catalog.value.people.filter(p=>p.world===world.value))
-const pal=computed(()=>people.value.find(p=>p.id===person.value))
-type Summary=Omit<Letter,'body'>&{preview:string}
-const letters=ref<Summary[]>([]), active=ref(0), offset=ref(0), total=ref(0), pageSize=ref(50)
-const meta=ref<Summary>(), body=ref<{person:number;id:number;body:string}>()
-let pageTag='',tagKey='',pendingPage='',pendingDetail='',detailSeq=0
-const reading=computed(()=>body.value?.person===person.value&&body.value?.id===active.value?body.value.body:undefined)
-const drafts=new Map<string,Draft>()
-const draft=ref<Draft>(), locked=ref(false)
-const mailboxWarning='此地址已切换信箱，已暂停提交。当前草稿仍可复制；准备好后刷新以打开新信箱。'
-const selected=computed<Letter|undefined>(()=>meta.value&&reading.value!==undefined?{...meta.value,body:reading.value}:undefined)
+import Welcome from './Welcome.vue'
+import SettingsHub from './SettingsHub.vue'
+import {changeDraft} from './drafts'
+import {useMailbox, failureText, type World, type Person, type Summary} from './useMailbox'
+import {useAppearance, useReadState} from './appearance'
+const {catalog,world,person,busy,error,ready,worlds,current,people,pal,letters,active,offset,total,pageSize,meta,reading,
+ draft,locked,mailboxWarning,selected,canSend,loadingList,updateCatalog,reroute,api,run,choose,switchWorld,selectLetter,flip,refresh,sendDraft,initialize,label}=useMailbox()
 const editor=ref<HTMLDialogElement>(),mode=ref(''),name=ref(''),notes=ref(''),language=ref('大陆通用语'),render=ref('英语')
 const identity=ref(''), editingWorld=ref<World>(), editingPal=ref<Person>()
 const worldForm=computed(()=>mode.value==='新建世界'||mode.value==='编辑世界')
@@ -33,112 +22,35 @@ const study=ref<InstanceType<typeof LetterStudy>>(),studyEnabled=ref(false)
 const configDialog=ref<HTMLDialogElement>(),showConfig=ref(false)
 const runtimeDialog=ref<HTMLDialogElement>(),showRuntime=ref(false)
 const creativeDialog=ref<HTMLDialogElement>(),showCreative=ref(false)
-async function imported(id:number){await updateCatalog();choose(id)}
 const autoDialog=ref<HTMLDialogElement>(),showAuto=ref(false)
-const canSend=computed(()=>!!pal.value?.configured)
-async function updateCatalog(){catalog.value=await api('catalog');await refresh()}
-async function reroute(){
- const letter=selected.value, id=person.value
- if(!letter||!letter.needs_route)return
- const cfg=await api('settings'), dest=cfg.bindings['person:'+id]??cfg.bindings.default??'env'
- const p=cfg.providers.find((item:{ref:string})=>item.ref===dest)
- if(!p?.configured)throw Error('请先选择可用的投递目标。')
- if(confirm('将这封原信和这位笔友可见的近期历史交给 '+p.name+'（'+p.model+'，'+p.base_url+'）生成回信？可能产生费用。')){
-  await api('reroute/'+letter.id,{ref:p.ref,revision:p.revision});await refresh()
- }
+const settings=ref<InstanceType<typeof SettingsHub>>(),settingsButton=ref<HTMLButtonElement>()
+async function imported(id:number){await updateCatalog();choose(id)}
+const {dark,toggleTheme}=useAppearance()
+const introDismissed=ref(false)
+const addressOpen=ref(false), mobilePane=ref<'list'|'reader'>('list')
+const compact=ref(false)
+let screen:MediaQueryList|undefined
+const resized=()=>{compact.value=!!screen?.matches}
+onMounted(()=>{screen=window.matchMedia('(max-width: 760px)');resized();screen.addEventListener('change',resized)})
+onUnmounted(()=>screen?.removeEventListener('change',resized))
+const {isUnread, unreadCount}=useReadState(catalog,person,letters,selected,computed(()=>!compact.value||mobilePane.value==='reader'))
+watch(person,()=>{mobilePane.value='list';addressOpen.value=false})
+function openLetter(l:Summary){selectLetter(l);mobilePane.value='reader';if(compact.value)void nextTick(()=>document.getElementById('letter-reader')?.focus())}
+function backToList(){mobilePane.value='list';void nextTick(()=>document.getElementById('letter-list')?.focus())}
+const delayText=computed(()=>catalog.value.delay>=3600?Math.round(catalog.value.delay/3600*10)/10+' 小时':catalog.value.delay>=60?Math.round(catalog.value.delay/60*10)/10+' 分钟':catalog.value.delay+' 秒')
+function openSettings(kind:string){
+ if(kind==='models'){showConfig.value=true;configDialog.value?.showModal()}
+ else if(kind==='runtime'){showRuntime.value=true;runtimeDialog.value?.showModal()}
+ else if(kind==='creative'){showCreative.value=true;creativeDialog.value?.showModal()}
+ else if(kind==='autonomy'){showAuto.value=true;autoDialog.value?.showModal()}
+ else if(kind==='study')study.value?.settings()
 }
-const now=ref(Date.now()/1000)
-async function api(path:string,data?:object,etag?:string){
- if(locked.value)throw Error(mailboxWarning)
- const headers:Record<string,string>={}
- if(catalog.value.mailbox)headers['X-Mailbox-ID']=catalog.value.mailbox
- if(data)headers['Content-Type']='application/json'
- if(etag)headers['If-None-Match']=etag
- const res=await fetch('/api/'+path,{headers,method:data?'POST':'GET',body:data?JSON.stringify(data):undefined})
- if(res.headers.get('X-Mailbox-Changed')==='1'){
-  locked.value=true;seq++;throw Error(mailboxWarning)
- }
- if(res.status===304&&etag!==undefined)return null
- if(!res.ok){
-  const problem=await res.json().catch(()=>null)
-  throw Error(typeof problem?.detail==='string'?problem.detail:'请求失败（'+res.status+'），请检查输入和服务状态。')
- }
- const value=await res.json()
- if(path==='catalog' && catalog.value.mailbox && value.mailbox!==catalog.value.mailbox){
-  locked.value=true;seq++;throw Error(mailboxWarning)
- }
- return etag===undefined?value:{...value,etag:res.headers.get('ETag')||''}
-}
-async function run(fn:()=>Promise<void>){
- if(busy.value)return
- busy.value=true;error.value=''
- try{await fn()}catch(e){error.value=String(e)}finally{busy.value=false}
-}
-// Tab-local navigation metadata only; drafts are still stored independently.
-function viewKey(id?:number){return 'inbox-view:'+catalog.value.mailbox+':'+(id??'current')}
-function rememberView(){
- if(!person.value||locked.value)return
- try{sessionStorage.setItem(viewKey(person.value),JSON.stringify({offset:offset.value,active:active.value}));sessionStorage.setItem(viewKey(),String(person.value))}catch{}
-}
-function restoreView(id:number){
- try{
-  const saved=JSON.parse(sessionStorage.getItem(viewKey(id))||'null')
-  if(saved&&Number.isSafeInteger(saved.offset)&&saved.offset>=0&&saved.offset%50===0&&Number.isSafeInteger(saved.active)&&saved.active>=0){
-   offset.value=saved.offset;active.value=saved.active
-  }
- }catch{}
-}
-function choose(id:number){
- person.value=id;active.value=0;letters.value=[];meta.value=undefined;body.value=undefined
- offset.value=0;total.value=0;++seq;++detailSeq;pageTag=tagKey=pendingPage=pendingDetail=''
- if(id){restoreView(id);rememberView()}
- const key=catalog.value.mailbox+':'+id
- if(id){
-  let entry=drafts.get(key)
-  if(!entry){entry=loadDraft(catalog.value.mailbox,id);drafts.set(key,entry)}
-  draft.value=entry
- }else{draft.value=undefined}
- if(id)void refresh().catch(()=>error.value='无法读取信件')
-}
-function switchWorld(id:number){world.value=id;choose(people.value[0]?.id||0)}
-let seq=0
-async function loadDetail(){
- const id=person.value,letter=active.value,key=id+':'+letter
- if(!id||!letter||locked.value||reading.value!==undefined||pendingDetail===key)return
- const token=++detailSeq;pendingDetail=key
- try{
-  const result=await api('letters/'+id+'/'+letter)
-  if(!locked.value&&token===detailSeq&&person.value===id&&active.value===letter)body.value={person:id,id:letter,body:result.body}
- }finally{if(token===detailSeq)pendingDetail=''}
-}
-function selectLetter(item:Summary){
- if(active.value!==item.id){active.value=item.id;body.value=undefined;++detailSeq;pendingDetail=''}
- meta.value=item;rememberView();void loadDetail().catch(()=>error.value='暂时无法读取信件正文')
-}
-async function flip(delta:number){
- const next=offset.value+delta*pageSize.value
- if(next<0||next>=total.value)return
- offset.value=next;rememberView();await refresh()
-}
-async function refresh(force=true){
- if(locked.value)return
- const id=person.value;if(!id){await api('catalog');return}
- const start=offset.value,selection=active.value,key=id+':'+start+':'+selection
- if(!force&&pendingPage)return
- const ticket=++seq;pendingPage=key
- try{
-  const rows=await api('letters/'+id+'/page?offset='+start+(selection?'&selected='+selection:''),undefined,tagKey===key?pageTag:'')
-  if(locked.value||person.value!==id||ticket!==seq||offset.value!==start||active.value!==selection)return
-  if(rows){
-   pageTag=rows.etag;tagKey=key
-   letters.value=rows.rows;total.value=rows.total;pageSize.value=rows.size
-   if(start>=rows.total&&start>0){offset.value=Math.max(0,Math.floor((rows.total-1)/pageSize.value)*pageSize.value);rememberView();await refresh();return}
-   if(selection&&!rows.selected){active.value=0;meta.value=undefined;body.value=undefined;++detailSeq;pendingDetail=''}
-   if(!active.value&&letters.value.length)selectLetter(letters.value[0])
-   else if(selection){meta.value=rows.selected??undefined}
-  }
-  await loadDetail()
- }finally{if(ticket===seq)pendingPage=''}
+function closePanel(kind:string){
+ if(kind==='models')showConfig.value=false
+ if(kind==='runtime')showRuntime.value=false
+ if(kind==='creative')showCreative.value=false
+ if(kind==='autonomy')showAuto.value=false
+ void nextTick(()=>{if(!document.querySelector('dialog[open]'))settingsButton.value?.focus()})
 }
 function edit(kind:string){
  ++editSession;mode.value=kind;error.value=''
@@ -154,17 +66,7 @@ async function submit(){
  await run(async()=>{
   const id=person.value,kind=mode.value
   if(kind==='写信'){
-   const d=draft.value
-   if(!canSend.value||locked.value||!d)return
-   const sent={id:d.id,body:d.body}
-   const result=await api('letters',{person:id,body:sent.body,request:sent.id})
-   if(locked.value)return
-   const cleared=acknowledge(d,sent)
-   if(draft.value?.key===d.key && person.value===id){
-    if(cleared && mode.value==='写信')editor.value?.close()
-    active.value=result.id;meta.value=undefined;body.value=undefined;++detailSeq;pendingDetail=''
-    offset.value=0;rememberView();await refresh()
-   }
+   if(await sendDraft()&&mode.value==='写信'){editor.value?.close();mobilePane.value='reader'}
    return
   }
   const session=editSession, wid=world.value, isWorld=worldForm.value
@@ -187,88 +89,99 @@ async function submit(){
   editor.value?.close()
  })
 }
-const failureText:Record<string,string>={
- invalid_decision:'自主判断格式无效，未安排后续操作。', autonomy_changed:'自主设置已变更，旧结果未写入。',
- autonomy_cancelled:'你取消了计划或关闭了自主模式。原信保留，可手动重试。', plan_coalesced:'积压计划已合并，这封信的计划未继续执行。可手动重试。',
- timeout:'模型请求超时。', connection:'模型连接失败。', credentials:'模型凭据未通过验证。',
- limit:'模型服务限额或限流。', empty:'模型未返回有效正文。', provider:'模型服务失败。',
- interrupted:'生成期间投递中断，无法确定服务商是否已处理。再次尝试可能产生第二次费用。'
-}
-function label(l:Summary){
- if(l.status==='incoming')return '来信'
- if(l.status==='no_reply')return '笔友未回信'
- if(l.status==='deferred')return '笔友暂缓回信'
- if(l.status==='waiting_budget')return '等待自主预算'
- if(l.status==='waiting_actor')return '自主生成暂停'
- if(l.needs_route||l.status==='paused_provider')return '等待选择投递目标'
- if(l.status==='generating')return '正在生成回信'
- if(l.status==='failed')return '回信生成失败'
- return l.due>now.value?'投递中':'已送达'
-}
-let timer:number
-onMounted(()=>run(async()=>{
- catalog.value=await api('catalog');ready.value=true
- let saved=0;try{saved=Number(sessionStorage.getItem(viewKey()))}catch{}
- const remembered=catalog.value.people.find(p=>p.id===saved)
- if(remembered){world.value=remembered.world;choose(remembered.id)}else switchWorld(worlds.value[0]?.id||0)
- timer=window.setInterval(()=>{now.value=Date.now()/1000;void refresh(false).catch(()=>error.value='暂时无法收信')},2000)
-}))
-onUnmounted(()=>clearInterval(timer))
 </script>
 <template>
-<header><Orbit :size="27"/><b>Carbon Chain <em>Next</em></b><small v-if="ready">{{(pal?canSend:catalog.configured)?'单程 '+catalog.delay+' 秒':'未配置回信模型'}}</small> <button v-if="ready" type="button" @click="showConfig=true;configDialog?.showModal()">模型配置</button> <button v-if="ready" type="button" @click="showRuntime=true;runtimeDialog?.showModal()">服务设置</button> <button v-if="ready&&current" @click="showCreative=true;creativeDialog?.showModal()">创作资源</button> <button v-if="ready" @click="study?.settings()">学习设置</button></header>
-<div class="layout">
-<aside>
- <div class="row"><span>我的世界</span><button aria-label="新建世界" @click="edit('新建世界')"><Plus/></button></div>
- <select v-if="current" :value="world" @change="switchWorld(Number(($event.target as HTMLSelectElement).value))"><option v-for="w in worlds" :key="w.id" :value="w.id">{{w.name}}</option></select>
- <button v-else @click="edit('新建世界')">添加第一个世界</button>
- <button v-if="current" @click="edit('编辑世界')">编辑世界</button>
- <div v-if="current" class="row"><span>通信笔友</span><button aria-label="添加笔友" @click="edit('添加笔友')"><Plus/></button></div>
- <button class="pal" v-for="p in people" :key="p.id" :class="{on:person===p.id}" @click="choose(p.id)"><Mail :size="17"/>{{p.name}}</button>
-</aside>
-<main>
- <p v-if="locked" role="alert">{{mailboxWarning}}</p>
- <p v-else-if="error" role="alert">{{error}}</p>
- <section v-if="ready&&!pal" class="welcome"><Globe2 :size="58" stroke-width="1.3"/>
- <h1>{{current?'谁会收到你的第一封信？':'给另一个世界写封信'}}</h1>
- <p>{{current?'给笔友取一个名字，写下对方的生活与性格。':'先为世界取名，再决定那里的人说什么语言。'}}</p>
- <v-btn @click="edit(current?'添加笔友':'新建世界')">{{current?'添加笔友':'新建世界'}}</v-btn></section>
- <template v-if="pal">
- <div class="row"><div><h1>{{pal.name}}</h1><small>{{current?.name}} / {{current?.language}} · {{current?.render}}</small></div>
- <button @click="edit('编辑笔友')">编辑笔友</button> <button aria-label="自主笔友" @click="showAuto=true;autoDialog?.showModal()">自主笔友</button>
- <v-btn @click="edit('写信')"><Feather :size="17"/>{{draft?.body?'继续写信':'写信'}}</v-btn></div>
- <div class="box" v-if="letters.length||meta"><nav><button v-for="l in letters" :key="l.id" :class="{on:l.id===active}" @click="selectLetter(l)">
- <small>{{label(l)}} · {{new Date(l.sent*1000).toLocaleDateString()}}</small><strong>{{l.preview}}</strong></button>
- <div v-if="total>pageSize" class="row"><button type="button" :disabled="offset===0" @click="run(()=>flip(-1))">上一页</button><small>{{Math.floor(offset/pageSize)+1}} / {{Math.ceil(total/pageSize)}}</small><button type="button" :disabled="offset+pageSize>=total" @click="run(()=>flip(1))">下一页</button></div>
- </nav>
- <article v-if="selected"><div class="row"><b>{{selected.status==='incoming'?pal.name:'我'}}</b><small>{{new Date(selected.sent*1000).toLocaleString()}}</small></div>
- <p>{{selected.body}}</p><p v-if="selected.failure" class="hint">{{failureText[selected.failure]}}</p><v-btn v-if="selected.needs_route" :disabled="busy||locked||!canSend" @click="run(reroute)">选择当前模型重新投递</v-btn><v-btn v-else-if="selected.status==='failed'" :disabled="busy||locked" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</v-btn>
- <button v-if="studyEnabled && selected.request && !selected.reply_to" type="button" @click="study?.review(person,selected.id,selected.body)">复盘这封信</button>
- </article><article v-else><p>正在读取信件正文……</p></article></div>
- <section v-else class="welcome"><Mail :size="42"/><h2>还没有往来信件</h2><p>写下今天最想和 {{pal.name}} 分享的一件事。</p></section>
- </template>
-</main></div>
-<dialog ref="editor"><form @submit.prevent="submit">
- <h2>{{mode==='写信'?'致 '+pal?.name:mode}}</h2>
- <template v-if="mode!=='写信'">
- <label>名称<input required maxlength="80" v-model.trim="name"/></label>
- <template v-if="worldForm"><label>世界内语言<input required maxlength="80" v-model.trim="language"/></label><label>实际书写语言<input required maxlength="80" v-model.trim="render"/></label></template>
- <label>{{worldForm?'世界背景':'人物设定'}}<textarea required :maxlength="worldForm?12000:24000" v-model.trim="notes" rows="5"/></label>
- <label v-if="worldForm">我在此世界的公开身份（可选）<textarea maxlength="12000" v-model="identity" rows="2"/></label>
- <p v-if="existingForm" class="hint">修改将用于尚未开始生成的回信。已寄原文与已生成回信保持不变。</p>
- </template>
- <textarea v-else-if="draft" aria-label="正文" placeholder="见字如面……" required maxlength="12000" rows="11" :value="draft.body" @input="changeDraft(draft,($event.target as HTMLTextAreaElement).value)"/>
- <p v-if="locked" role="alert">{{mailboxWarning}}</p>
- <p v-else-if="error" role="alert">{{error}}</p>
- <p v-if="mode==='写信' && draft?.notice" role="alert">{{draft.notice}}</p>
- <p v-else-if="mode==='写信' && draft?.stored" class="hint">此草稿已保存在当前浏览器。</p>
- <p class="hint" v-if="mode==='写信'&&!canSend">请在「模型配置」为这位笔友选择可用的投递目标。</p>
- <div class="row"><button type="button" @click="editor?.close()">{{mode==='写信'?'稍后再写':'取消'}}</button>
- <v-btn type="submit" :disabled="busy||locked||(mode==='写信'&&!canSend)">{{mode==='写信'?'寄出信件':'保存'}}</v-btn></div>
-</form></dialog>
-<dialog ref="configDialog" @close="showConfig=false"><ModelSettings v-if="showConfig" :api="api" :people="catalog.people" @close="configDialog?.close()" @changed="run(updateCatalog)" @study="configDialog?.close();study?.settings()"/></dialog>
-<dialog ref="runtimeDialog" @close="showRuntime=false"><RuntimeSettings v-if="showRuntime" :api="api" @close="runtimeDialog?.close()"/></dialog>
-<dialog ref="creativeDialog" @close="showCreative=false"><CreativeImport v-if="showCreative" :api="api" :world="world" :person="person" :world-name="current?.name||''" :person-name="pal?.name||''" @changed="imported" @close="creativeDialog?.close()"/></dialog>
-<LetterStudy v-if="ready" ref="study" :api="api" @available="studyEnabled=$event"/>
-<dialog ref="autoDialog" @close="showAuto=false"><AutonomySettings v-if="showAuto&&pal" :key="person" :api="api" :person="person" :name="pal.name" @close="autoDialog?.close()"/></dialog>
+ <a class="skip-link" href="#workbench">跳至通信工作台</a>
+ <header class="app-header">
+  <div class="brand"><span class="brand-mark"><Orbit :size="25" :stroke-width="1.8"/></span><div><span class="brand-name">Carbon Chain <em>Next</em></span><small>跨世界私人邮局</small></div></div>
+  <div class="header-tools">
+   <span v-if="ready" class="network-status"><span class="status-dot" :class="{available:pal?canSend:catalog.configured}"></span>{{locked?'信箱变更':(pal?canSend:catalog.configured)?'邮局就绪':'未配置回信模型'}}</span>
+   <button type="button" class="icon-button" :aria-label="dark?'切换浅色主题':'切换深色主题'" :title="dark?'切换浅色主题':'切换深色主题'" @click="toggleTheme"><Sun v-if="dark" :size="21"/><Moon v-else :size="21"/></button>
+   <button ref="settingsButton" type="button" aria-label="设置" class="settings-button" v-if="ready" @click="settings?.open()"><Settings :size="19"/><span>设置</span></button>
+  </div>
+ </header>
+ <div class="layout">
+  <aside class="address-book" aria-label="通讯录" :class="{'address-open':addressOpen||!pal}">
+   <button class="mobile-address-toggle" type="button" :aria-expanded="addressOpen||!pal" aria-controls="address-content" @click="addressOpen=!addressOpen"><Users :size="19"/> 通讯录 <span>{{pal?.name||'选择笔友'}}</span><ChevronDown :size="17"/></button>
+   <div id="address-content" class="address-content">
+    <div class="aside-title"><span class="eyebrow">ADDRESS BOOK</span><h2>通讯录</h2></div>
+    <div class="section-heading"><span>我的世界</span><button class="icon-button small" type="button" title="新建世界" aria-label="新建世界" :disabled="!ready||locked" @click="edit('新建世界')"><Plus :size="20"/></button></div>
+    <label v-if="current" class="world-select"><Globe2 :size="18"/><select aria-label="选择世界" :value="world" @change="switchWorld(Number(($event.target as HTMLSelectElement).value))"><option v-for="w in worlds" :key="w.id" :value="w.id">{{w.name}}</option></select></label>
+    <button v-else class="outline full" :disabled="!ready||locked" @click="edit('新建世界')"><Plus :size="16"/>添加第一个世界</button>
+    <button v-if="current" class="quiet" @click="edit('编辑世界')">编辑世界</button>
+    <div v-if="current" class="section-heading contacts-heading"><span>通信笔友 <small>{{people.length}}</small></span><button class="icon-button small" title="添加笔友" aria-label="添加笔友" :disabled="locked" @click="edit('添加笔友')"><Plus :size="20"/></button></div>
+    <div v-if="current" class="pal-list">
+     <button class="pal" v-for="p in people" :key="p.id" :class="{on:person===p.id}" :aria-current="person===p.id?'true':undefined" :aria-label="p.name" @click="choose(p.id)">
+      <span class="avatar">{{p.name.slice(0,1).toUpperCase()}}</span><span class="pal-name">{{p.name}}</span><Check v-if="person===p.id" :size="17" aria-hidden="true"/>
+     </button>
+     <p v-if="!people.length" class="sidebar-empty">这里还没有笔友。把一位角色写进世界吧。</p>
+    </div>
+   </div>
+   <div class="aside-foot"><Inbox :size="17"/><span>你的信，只属于你的邮局。</span></div>
+  </aside>
+  <main id="workbench" tabindex="-1">
+   <p v-if="locked" role="alert" class="banner danger">{{mailboxWarning}}</p>
+   <p v-else-if="error" role="alert" class="banner danger">{{error}}</p>
+   <section v-if="!ready" class="initial-state" :aria-busy="busy">
+    <Mail :size="42" stroke-width="1.3"/><h1>{{busy?'正在打开邮局…':'邮局暂未连接'}}</h1><p>{{busy?'正在读取本机信箱。':'请检查服务是否已启动，当前浏览器草稿不会因此消失。'}}</p><button v-if="!busy" class="primary" @click="initialize"><RefreshCw :size="18"/>重试连接</button>
+   </section>
+   <Welcome v-else-if="!pal&&!introDismissed" :world-name="current?.name||''" person-name="" :configured="catalog.configured" @create-world="edit('新建世界')" @create-person="edit('添加笔友')" @configure="openSettings('models')" @write="edit('写信')" @dismiss="introDismissed=true"/>
+   <section v-else-if="!pal" class="initial-state"><Mail :size="40"/><h1>{{current?'还没有笔友':'空信箱'}}</h1><p>你可以随时从通讯录建立世界与笔友。</p><button class="primary" @click="edit(current?'添加笔友':'新建世界')">{{current?'添加笔友':'新建世界'}}</button><button class="quiet" @click="introDismissed=false">查看开始指南</button></section>
+   <template v-else>
+    <section class="workbench-head">
+     <div class="heading-main"><div class="eyebrow path"><Globe2 :size="15"/>{{current?.name}} <span> / </span> 通信笔友</div><h1>{{pal.name}}</h1><p>{{current?.language}} · {{current?.render}} <span class="separator">·</span> 单程 {{delayText}}</p></div>
+     <div class="workbench-actions"><button type="button" class="outline" @click="edit('编辑笔友')">编辑笔友</button><button type="button" class="primary write-btn" @click="edit('写信')"><Feather :size="18"/>{{draft?.body?'继续写信':'写信'}}</button></div>
+    </section>
+    <div v-if="!canSend" class="banner info"><span><b>尚未选择投递模型。</b> 可以继续写草稿，配置好连接后再寄出。</span><button class="quiet" type="button" @click="openSettings('models')">配置连接 <ArrowRight :size="16"/></button></div>
+    <div v-if="loadingList&&!letters.length&&!meta" class="initial-state" role="status" aria-live="polite">正在整理信件…</div>
+    <div class="mailbox-grid" v-else-if="letters.length||meta" :data-mobile-pane="mobilePane">
+     <nav class="letter-list" id="letter-list" tabindex="-1" aria-label="往来信件">
+      <div class="list-header"><div><h2>往来信件</h2><small>共 {{total}} 封 · 本页 {{unreadCount}} 封未读</small></div><button class="icon-button small" title="刷新信件" aria-label="刷新信件" @click="run(()=>refresh())" :disabled="busy||locked"><RefreshCw :size="18"/></button></div>
+      <button class="letter-row" v-for="l in letters" :key="l.id" :class="{on:l.id===active,unread:isUnread(l)}" :aria-current="l.id===active?'true':undefined" @click="openLetter(l)">
+       <span class="letter-glyph" :class="{incoming:l.status==='incoming'}"><Mail v-if="l.status==='incoming'" :size="19"/><PenLine v-else :size="18"/></span>
+       <span class="letter-row-text"><span class="letter-row-meta"><span>{{label(l)}}</span><time>{{new Date(l.sent*1000).toLocaleDateString('zh-CN')}}</time></span><strong>{{l.preview}}</strong><span class="unread-label" v-if="isUnread(l)">未读</span></span>
+       <Check class="row-check" v-if="l.id===active" :size="16" aria-hidden="true"/>
+      </button>
+      <div v-if="total>pageSize" class="pagination"><button type="button" :disabled="offset===0" @click="run(()=>flip(-1))">上一页</button><small>{{Math.floor(offset/pageSize)+1}} / {{Math.ceil(total/pageSize)}}</small><button type="button" :disabled="offset+pageSize>=total" @click="run(()=>flip(1))">下一页</button></div>
+     </nav>
+     <article class="reader" id="letter-reader" tabindex="-1" :aria-busy="!selected">
+      <button type="button" class="back-list outline" @click="backToList"><ArrowLeft :size="18"/>返回信件列表</button>
+      <template v-if="selected"><div class="reader-head"><div class="reader-address"><span class="eyebrow">{{selected.status==='incoming'?'来自另一个世界':'寄往另一个世界'}}</span><h2>{{selected.status==='incoming'?pal.name:'我'}}</h2><small>{{new Date(selected.sent*1000).toLocaleString('zh-CN',{hour12:false})}}</small></div><span class="reader-stamp" aria-hidden="true"><Orbit :size="30" stroke-width="1.2"/><span>CCN · POST</span></span></div>
+      <div class="letter-status"><span class="status-pill">{{label(selected)}}</span></div>
+      <p class="letter-body">{{selected.body}}</p><p v-if="selected.failure" class="banner danger">{{failureText[selected.failure]||'投递未完成，请检查连接。'}}</p>
+      <div class="letter-actions"><button class="primary" v-if="selected.needs_route" :disabled="busy||locked||!canSend" @click="run(reroute)">选择当前模型重新投递</button><button class="primary" v-else-if="selected.status==='failed'" :disabled="busy||locked" @click="run(async()=>{await api('retry/'+selected?.id,{});await refresh()})">重试生成回信</button>
+       <button class="outline" v-if="studyEnabled && selected.request && !selected.reply_to" type="button" @click="study?.review(person,selected.id,selected.body)"><BookOpen :size="18"/>复盘这封信</button>
+       <button class="outline" type="button" v-if="selected.status==='incoming'" @click="edit('写信')"><Feather :size="17"/>给笔友回信</button>
+      </div></template>
+      <div v-else class="reading-empty" role="status"><Mail :size="36" stroke-width="1.3"/><p>{{meta?'正在读取信件正文……':'选择一封信开始阅读。'}}</p></div>
+     </article>
+    </div>
+    <Welcome v-else :world-name="current?.name||''" :person-name="pal.name" :configured="canSend" @create-world="edit('新建世界')" @create-person="edit('添加笔友')" @configure="openSettings('models')" @write="edit('写信')"/>
+   </template>
+  </main>
+ </div>
+ <dialog class="editor-dialog" ref="editor" aria-labelledby="editor-title"><form @submit.prevent="submit">
+  <div class="dialog-head"><div><span class="eyebrow">{{mode==='写信'?'书信 · 草稿':'通讯录'}}</span><h2 id="editor-title">{{mode==='写信'?'致 '+pal?.name:mode}}</h2></div></div>
+  <template v-if="mode!=='写信'">
+   <label>名称<input required maxlength="80" v-model.trim="name"/></label>
+   <div v-if="worldForm" class="field-grid"><label>世界内语言<input required maxlength="80" v-model.trim="language"/></label><label>实际书写语言<input required maxlength="80" v-model.trim="render"/></label></div>
+   <label>{{worldForm?'世界背景':'人物设定'}}<textarea required :maxlength="worldForm?12000:24000" v-model.trim="notes" rows="5"/></label>
+   <label v-if="worldForm">我在此世界的公开身份（可选）<textarea maxlength="12000" v-model="identity" rows="2"/></label>
+   <p v-if="existingForm" class="hint">修改将用于尚未开始生成的回信。已寄原文与已生成回信保持不变。</p>
+  </template>
+  <textarea v-else-if="draft" class="compose-body" aria-label="正文" placeholder="见字如面……" required maxlength="12000" rows="11" :value="draft.body" @input="changeDraft(draft,($event.target as HTMLTextAreaElement).value)"/>
+  <p v-if="locked" role="alert">{{mailboxWarning}}</p>
+  <p v-else-if="error" role="alert">{{error}}</p>
+  <p v-if="mode==='写信' && draft?.notice" role="alert">{{draft.notice}}</p>
+  <p v-else-if="mode==='写信' && draft?.stored" class="hint" role="status">此草稿已保存在当前浏览器。</p>
+  <p class="hint" v-if="mode==='写信'&&!canSend">请在「模型配置」为这位笔友选择可用的投递目标。</p>
+  <div class="dialog-actions"><small v-if="mode==='写信' && draft">{{draft.body.length}} / 12000</small><button class="outline" type="button" @click="editor?.close()">{{mode==='写信'?'稍后再写':'取消'}}</button>
+   <button type="submit" class="primary" :disabled="busy||locked||(mode==='写信'&&!canSend)">{{mode==='写信'?'寄出信件':'保存'}}</button></div>
+ </form></dialog>
+ <SettingsHub ref="settings" :world-name="current?.name||''" :person-name="pal?.name||''" @open="openSettings"/>
+ <dialog class="panel-dialog" ref="configDialog" aria-label="模型配置" @close="closePanel('models')"><ModelSettings v-if="showConfig" :api="api" :people="catalog.people" @close="configDialog?.close()" @changed="run(updateCatalog)" @study="configDialog?.close();study?.settings()"/></dialog>
+ <dialog class="panel-dialog" ref="runtimeDialog" aria-label="服务设置与备份" @close="closePanel('runtime')"><RuntimeSettings v-if="showRuntime" :api="api" @close="runtimeDialog?.close()"/></dialog>
+ <dialog class="panel-dialog" ref="creativeDialog" aria-label="创作资源" @close="closePanel('creative')"><CreativeImport v-if="showCreative" :api="api" :world="world" :person="person" :world-name="current?.name||''" :person-name="pal?.name||''" @changed="imported" @close="creativeDialog?.close()"/></dialog>
+ <LetterStudy v-if="ready" ref="study" :api="api" @available="studyEnabled=$event"/>
+ <dialog class="panel-dialog" ref="autoDialog" aria-label="自主笔友" @close="closePanel('autonomy')"><AutonomySettings v-if="showAuto&&pal" :key="person" :api="api" :person="person" :name="pal.name" @close="autoDialog?.close()"/></dialog>
 </template>

@@ -138,9 +138,9 @@ onUnmounted(()=>{++epoch})
 </template>
 <style scoped>
 .agency-panel{max-width:100%;overflow-wrap:anywhere}.agency-panel h2{margin:.3rem 0}.current{margin:.6rem 0}
-fieldset{border:1px solid #d9e0ec;border-radius:.7rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}
-button{border:1px solid #d9e0ec;border-radius:.4rem;padding:.35rem .6rem;margin:.3rem 0}
+fieldset{border:1px solid var(--line);border-radius:.7rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}
+button{border:1px solid var(--line);border-radius:.4rem;padding:.35rem .6rem;margin:.3rem 0}
 button:disabled{opacity:.55;cursor:default}select,input{width:100%;display:block}.target{margin:.7rem 0}
-details{border:1px solid #d9e0ec;padding:.8rem;border-radius:.7rem;margin:.7rem 0}summary{cursor:pointer;font-weight:600}
-details h3{margin-top:1rem}.entry{border-top:1px solid #e4e9ef;padding:.65rem 0}.entry p{white-space:pre-wrap;overflow-wrap:anywhere}
+details{border:1px solid var(--line);padding:.8rem;border-radius:.7rem;margin:.7rem 0}summary{cursor:pointer;font-weight:600}
+details h3{margin-top:1rem}.entry{border-top:1px solid var(--line-soft);padding:.65rem 0}.entry p{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>

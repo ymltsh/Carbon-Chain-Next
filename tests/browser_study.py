@@ -1,4 +1,5 @@
 """Offline M4 acceptance against the actual app, production frontend and loopback endpoint."""
+from browser_navigation import open_setting
 import asyncio
 import json
 import os
@@ -63,7 +64,7 @@ async def main():
                     await page.goto(origin)
                     await page.locator("nav button").filter(has_text=original).click()
                     await expect(page.get_by_role("button",name="复盘这封信")).to_have_count(0)
-                    await page.get_by_role("button",name="学习设置").click()
+                    await open_setting(page,"学习设置")
                     modal=page.get_by_role("dialog",name="学习设置")
                     await modal.get_by_label("启用学习复盘").check()
                     await modal.get_by_label("指导连接").select_option(profile)
@@ -89,7 +90,7 @@ async def main():
                     await expect(dialog.get_by_text("Synthetic grammar note:",exact=False)).to_be_visible()
                     await expect(dialog.get_by_role("button",name="分析这封原信")).to_have_count(0)
                     await dialog.get_by_role("button",name="关闭").click()
-                    await page.get_by_role("button",name="学习设置").click()
+                    await open_setting(page,"学习设置")
                     await modal.get_by_label("启用学习复盘").uncheck()
                     await modal.get_by_role("button",name="保存学习设置").click()
                     await expect(modal.get_by_role("status")).to_contain_text("已关闭")

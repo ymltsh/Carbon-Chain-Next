@@ -1,4 +1,5 @@
 """Offline UI acceptance: real app + Chromium, temporary data, no provider."""
+from browser_navigation import open_setting
 import asyncio
 import json
 import os
@@ -33,8 +34,8 @@ async def run():
                     page=await browser.new_page();page.set_default_timeout(8000)
                     errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
                     await page.goto(origin)
-                    open_btn=page.get_by_role("button",name="创作资源",exact=True)
-                    await open_btn.click()
+
+                    await open_setting(page,"创作资源")
                     modal=page.get_by_role("dialog")
                     src={"spec":"chara_card_v2","data":{"name":"M3 fixture","description":"Lives by the quay",
                         "first_mes":"Not an existing letter","extensions":{"untrusted_script":"Never executed"}}}
@@ -44,7 +45,7 @@ async def run():
                     assert (await c.get("/api/catalog")).json()["people"]==[]
                     await modal.get_by_role("button",name="确认导入").click()
                     await expect(page.get_by_role("heading",name="M3 fixture",exact=True)).to_be_visible()
-                    await open_btn.click()
+                    await open_setting(page,"创作资源")
                     await modal.get_by_label("资源类型").select_option("book")
                     worldbook={"entries":[{"keys":["bell"],"content":"{{char}} heard {{unknown::stay_literal}}"}]}
                     await modal.get_by_label("或粘贴 JSON").fill(json.dumps(worldbook))
@@ -52,7 +53,7 @@ async def run():
                     await expect(modal.get_by_text("未支持宏（保留为纯文本）：{{unknown::stay_literal}}")).to_be_visible()
                     await modal.get_by_role("button",name="确认导入").click()
                     await expect(modal).not_to_be_visible()
-                    await page.reload();await open_btn.click()
+                    await page.reload();await open_setting(page,"创作资源")
                     await expect(modal.get_by_role("button",name="移除世界书")).to_be_visible()
                     page.once("dialog",lambda dialog:asyncio.create_task(dialog.accept()))
                     await modal.get_by_role("button",name="移除世界书").click()

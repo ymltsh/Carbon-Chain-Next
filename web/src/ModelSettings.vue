@@ -119,5 +119,5 @@ onMounted(()=>run(refresh))
 </section>
 </template>
 <style scoped>
-h3{font-size:1rem;margin:1rem 0 .35rem}fieldset{border:1px solid #7776;padding:1rem;margin:1rem 0}label{display:block;margin:.5rem 0}select,input:not([type=checkbox]){width:100%}button{padding:.35rem .65rem;border:1px solid #7776;border-radius:.4rem}.model-settings{max-width:36rem}
+h3{font-size:1rem;margin:1rem 0 .35rem}fieldset{border:1px solid var(--line);padding:1rem;margin:1rem 0}label{display:block;margin:.5rem 0}select,input:not([type=checkbox]){width:100%}button{padding:.35rem .65rem;border:1px solid var(--line);border-radius:.4rem}.model-settings{max-width:100%}
 </style>

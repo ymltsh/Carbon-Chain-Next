@@ -1,4 +1,5 @@
 """Real settings UI against a disposable loopback-only compatible endpoint."""
+from browser_navigation import open_setting
 import json
 import re
 import threading
@@ -23,7 +24,7 @@ async def check_config(page, origin, client, headers):
     endpoint=f'http://127.0.0.1:{server.server_port}/v1'
     try:
         await page.goto(origin)
-        await page.get_by_role('button',name='模型配置').click()
+        await open_setting(page,"模型配置")
         modal=page.get_by_role('dialog')
         await modal.get_by_label('配置名称').fill('Local fixture')
         await modal.get_by_label('接口地址').fill(endpoint)
@@ -64,7 +65,7 @@ async def check_config(page, origin, client, headers):
         await expect(page.locator('article p').first).to_have_text('Synthetic reply to fixture.')
         assert len(requests)==2 and requests[1][1]['messages'][-1]=={'role':'user','content':'Synthetic first letter.'}
         assert (await client.get('/api/letters/2/page',headers=headers)).json()["rows"]==[]
-        await page.get_by_role('button',name='模型配置').click()
+        await open_setting(page,"模型配置")
         await modal.get_by_label('选择配置').select_option(profile['ref'])
         await modal.get_by_label('接口地址').fill(endpoint+'/other')
         await expect(modal.get_by_text(re.compile('旧密钥不会转移'))).to_be_visible()
@@ -86,16 +87,16 @@ async def check_config(page, origin, client, headers):
         await modal.get_by_label('名称',exact=True).fill('Edited pal')
         await modal.get_by_label('人物设定').fill('Updated fixture persona')
         await modal.get_by_role('button',name='保存',exact=True).click()
-        await expect(page.get_by_role('heading',name='Edited pal')).to_be_visible()
+        await expect(page.get_by_role('heading',name='Edited pal',level=1)).to_be_visible()
         await page.reload()
-        await expect(page.get_by_role('heading',name='Edited pal')).to_be_visible()
+        await expect(page.get_by_role('heading',name='Edited pal',level=1)).to_be_visible()
         await page.locator('nav button').filter(has_text='Synthetic first letter.').click()
         await expect(page.locator('article p').first).to_have_text('Synthetic first letter.')
         await page.get_by_role('button', name='编辑世界').click()
         await expect(modal.get_by_label('我在此世界的公开身份（可选）')).to_have_value('Synthetic visitor')
         print('PASS edit world, public identity and pen pal; original survives edit and reload')
         await modal.get_by_role('button',name='取消').click()
-        await page.get_by_role('button',name='服务设置').click()
+        await open_setting(page,"服务设置")
         await expect(modal.get_by_label('使用 HTTPS（推荐）')).to_be_checked()
         await modal.get_by_label('使用 HTTPS（推荐）').uncheck()
         await modal.get_by_label('单程秒数').fill('7')

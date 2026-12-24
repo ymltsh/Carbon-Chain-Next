@@ -66,4 +66,4 @@ async function remove(k:'book'|'preset'){
  <button :disabled="pending||!plan.applicable" @click="apply">确认导入</button></div>
 <p v-if="notice" role="alert">{{notice}}</p><button :disabled="pending" @click="$emit('close')">关闭创作资源</button>
 </section></template>
-<style scoped>.creative{max-width:40rem;max-height:78vh;overflow:auto;padding:.4rem}.creative label{display:grid;gap:.35rem;margin:.7rem 0}.creative pre{white-space:pre-wrap;overflow-wrap:anywhere}.creative button{margin:.25rem;padding:.4rem .7rem;border:1px solid;border-radius:.4rem}.creative details{margin:.6rem 0}.creative li{overflow-wrap:anywhere}</style>
+<style scoped>.creative{max-width:100%;padding:.2rem}.creative label{display:grid;gap:.35rem;margin:.7rem 0}.creative pre{white-space:pre-wrap;overflow-wrap:anywhere}.creative button{margin:.25rem;padding:.4rem .7rem;border:1px solid var(--line);border-radius:var(--radius-sm)}.creative details{margin:.6rem 0}.creative li{overflow-wrap:anywhere}</style>
