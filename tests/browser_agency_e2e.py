@@ -28,7 +28,7 @@ async def main():
     status="Thinking about bells"
     hidden="Another character's private fixture."
     decision=dict(action="write",body=reply,plan=dict(after_seconds=300,note=plan),
-                  memories=[dict(kind="heard",text=memory)],diary=diary,state=status)
+                  memories=[dict(kind="heard",text=memory)],diary=diary,state=status,summary={"fixture":"discarded-optional-response"})
     class Provider(BaseHTTPRequestHandler):
         def do_POST(self):
             calls.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
@@ -92,7 +92,11 @@ async def main():
                     await expect(panel.get_by_text(memory)).not_to_be_visible()
                     await panel.get_by_text("角色调试 · 记忆、日记、计划与事件").click()
                     for record in (memory,diary,status,plan):await expect(panel.get_by_text(record,exact=True)).to_be_visible()
+                    await expect(panel.get_by_text("已忽略格式不符的可选记录：summary")).to_be_visible()
+                    await expect(panel.get_by_text("discarded-optional-response",exact=False)).not_to_be_visible()
                     current=await get_state();assert current["spent"]==1 and len(current["plans"])==1
+                    assert current["events"][0]["discarded_optional"]==["summary"]
+                    assert "discarded-optional-response" not in str(current)
                     assert all(n["letter"] and n["event"] for n in current["notes"])
                     page.once("dialog",lambda d:d.accept())
                     await panel.get_by_role("button",name=f"取消计划 #{current['plans'][0]['id']}").click()

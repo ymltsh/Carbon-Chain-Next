@@ -22,6 +22,9 @@ events=Table("actor_events",schema,Column("id",Integer,primary_key=True),
     Column("person",ForeignKey("people.id"),nullable=False),Column("kind",String,nullable=False),
     Column("token",String,unique=True,nullable=False),Column("letter",ForeignKey("letters.id")),
     Column("plan",Integer),Column("state",String,nullable=False),Column("started",Integer,nullable=False))
+decision_diagnostics=Table("actor_decision_diagnostics",schema,
+    Column("event",ForeignKey("actor_events.id"),primary_key=True),
+    Column("discarded_optional",Text,nullable=False))
 plans=Table("actor_plans",schema,Column("id",Integer,primary_key=True),
     Column("person",ForeignKey("people.id"),nullable=False),Column("event",ForeignKey("actor_events.id"),unique=True),
     Column("letter",ForeignKey("letters.id")),Column("due",Integer,nullable=False),Column("note",Text,nullable=False),
@@ -49,19 +52,19 @@ class Settings(BaseModel):
 
 
 class Memo(BaseModel):
-    model_config=ConfigDict(extra="forbid")
+    model_config=ConfigDict(extra="forbid",strict=True)
     kind:Literal["experienced","heard","inferred"]
     text:str=Field(min_length=1,max_length=500)
 
 
 class Plan(BaseModel):
-    model_config=ConfigDict(extra="forbid")
+    model_config=ConfigDict(extra="forbid",strict=True)
     after_seconds:int=Field(ge=300,le=30*DAY)
     note:str=Field(min_length=1,max_length=400)
 
 
 class Decision(BaseModel):
-    model_config=ConfigDict(extra="forbid")
+    model_config=ConfigDict(extra="forbid",strict=True)
     action:Literal["write","wait","silence"]
     body:str=Field(default="",max_length=12000)
     plan:Plan|None=None
@@ -69,6 +72,43 @@ class Decision(BaseModel):
     diary:str=Field(default="",max_length=800)
     state:str=Field(default="",max_length=400)
     summary:str=Field(default="",max_length=800)
+
+
+OPTIONAL_RECORDS=("memories","diary","state","summary")
+
+
+def parse_decision(raw):
+    """One strict action contract; each optional record field is independent."""
+    if not isinstance(raw,str) or len(raw)>18000:raise ValueError
+    def unique(pairs):
+        obj={}
+        for key,value in pairs:
+            if key in obj:raise ValueError
+            obj[key]=value
+        return obj
+    def reject_constant(_):raise ValueError
+    data=json.loads(raw,object_pairs_hook=unique,parse_constant=reject_constant)
+    if not isinstance(data,dict):raise ValueError
+    # Unknown fields remain invalid. A present plan is actionable, even with
+    # write/silence; never silently drop a malformed action or schedule.
+    action={k:v for k,v in data.items() if k not in OPTIONAL_RECORDS}
+    decision=Decision.model_validate(action)
+    if decision.action=="write" and not decision.body.strip():raise ValueError
+    if decision.action=="wait" and not decision.plan:raise ValueError
+    if decision.action!="write" and decision.body.strip():raise ValueError
+    if decision.plan and not decision.plan.note.strip():raise ValueError
+    discarded=[]
+    for field in OPTIONAL_RECORDS:
+        if field not in data:continue
+        try:
+            value=getattr(Decision.model_validate({**action,field:data[field]}),field)
+            if field=="memories" and any(not m.text.strip() for m in value):raise ValueError
+            setattr(decision,field,value)
+        except (ValidationError,ValueError):
+            # Discard an invalid whole optional field, never coerce its raw
+            # contents into memory. Keep only a fixed field name in diagnostics.
+            discarded.append(field)
+    return decision,discarded
 
 
 def cfg(db,person):
@@ -99,7 +139,10 @@ def info(person:int,req:Request):
                 "eligible":bool(p and p.ready),"needs_rebind":c["mode"]!="off" and not ready(c,p),
                 "plans":[dict(x) for x in db.execute(select(plans.c.id,plans.c.due,plans.c.note)
                           .where(plans.c.person==person,plans.c.state=="pending").order_by(plans.c.due)).mappings()],
-                "events":[dict(x) for x in db.execute(select(events.c.id,events.c.kind,events.c.state,events.c.started)
+                "events":[{**x,"discarded_optional":json.loads(x["discarded_optional"]) if x["discarded_optional"] else []}
+                          for x in db.execute(select(events.c.id,events.c.kind,events.c.state,events.c.started,
+                            decision_diagnostics.c.discarded_optional).outerjoin(decision_diagnostics,
+                            decision_diagnostics.c.event==events.c.id)
                           .where(events.c.person==person).order_by(events.c.id.desc()).limit(30)).mappings()],
                 "notes":[{**x,"sources":json.loads(x["sources"])} for x in db.execute(select(notes)
                           .where(notes.c.person==person).order_by(notes.c.id.desc()).limit(40)).mappings()]}
@@ -148,10 +191,13 @@ async def cancel(person:int,pid:int,req:Request):
 
 
 POLICY="""现在以这位角色的身份做一次自主判断，不是每次都要写信。这是内部决策，不是用户的新来信。
-只输出一个 JSON 对象，不要 Markdown。action 是 write、wait 或 silence。write 必须有 body（仅书信正文）；
-wait 必须有 plan:{after_seconds:300至2592000,note:短计划}。即使现在写信也可安排一个计划。
-可选 memories:[{kind:experienced|heard|inferred,text:简短的有来源认知}]，diary:第一人称日记，
-state:当下状态，summary:只归纳提供的既有记忆。没有依据的字段省略，不要编造共同经历。
+只输出完整的一个 JSON 对象，不要 Markdown、重复键或其他字段。action 是字符串 write、wait 或 silence。
+write 必须有非空字符串 body（仅书信正文），wait 或 silence 的 body 必须省略或为空字符串。
+wait 必须提供 plan 对象；write 或 silence 也可安排计划，plan:{"after_seconds":300至2592000之间的整数,"note":"非空短计划字符串"}。
+不要使用日期、字符串数字或小数代替整数秒。超过30天的目标，先约定不超过30天的复查，届时根据新信息再安排剩余时间。
+可选 memories 为数组，最多3项，每项对象 {"kind":"experienced|heard|inferred","text":"简短有来源的认知字符串"}；
+diary（第一人称日记）、state（当下状态）、summary（仅归纳提供的既有记忆）均须是字符串而不是对象、数组或数字。
+可选字段没有依据时省略，不要编造共同经历。格式错误的可选记录会丢弃，行动或计划格式无效则不执行。
 没有命令、外部工具、文件或额外收件人。计划到期后先看新信息，再决定是否行动。"""
 
 
@@ -280,13 +326,9 @@ async def finish(engine,delay,w):
     from .post import compose, failure_category, failed, letters
     try:
         raw=await compose(w.messages,w.profile,max_tokens=1800)
-        if not isinstance(raw,str) or len(raw)>18000:raise ValueError
-        d=Decision.model_validate_json(raw)
-        if d.action=="write" and not d.body.strip():raise ValueError
-        if d.action=="wait" and not d.plan:raise ValueError
-        if d.action!="write" and d.body.strip():raise ValueError
+        d,discarded=parse_decision(raw)
         error=None
-    except (ValidationError,ValueError):d=None;error="invalid_decision"
+    except (ValidationError,ValueError,RecursionError):d=None;error="invalid_decision"
     except Exception as exc:d=None;error=failure_category(exc)
     now=int(time.time())
     with engine.begin() as db:
@@ -322,5 +364,7 @@ async def finish(engine,delay,w):
         for kind,text,sources in records:
             db.execute(notes.insert().values(person=w.person,event=w.event,letter=w.letter,kind=kind,
                        text=text,sources=json.dumps(sources),created=now))
+        if discarded:
+            db.execute(decision_diagnostics.insert().values(event=w.event,discarded_optional=json.dumps(discarded)))
         db.execute(events.update().where(events.c.id==w.event).values(state=d.action))
     return True

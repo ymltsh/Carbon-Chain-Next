@@ -4,7 +4,7 @@ import {computed, onUnmounted, ref, watch} from 'vue'
 type Mode='off'|'on'|'paused'
 interface Target{ref:string;revision:string;name:string;model:string;base_url:string;configured:boolean}
 interface Plan{id:number;due:number;note:string}
-interface Event{id:number;kind:string;state:string;started:number|null}
+interface Event{id:number;kind:string;state:string;started:number|null;discarded_optional?:string[]}
 interface Note{id:number;kind:'experienced'|'heard'|'inferred'|'summary'|'diary'|'state';text:string;event:number|null;letter:number|null;sources:unknown;created:number}
 interface Settings{
  mode:Mode;version:string;daily_limit:number;heartbeat_hours:number;spent:number;next_heartbeat:number|null;
@@ -122,6 +122,7 @@ onUnmounted(()=>{++epoch})
     <p v-if="!state.events.length">尚无事件。</p>
     <div v-for="e in state.events" :key="e.id" class="entry">
      <small>事件 #{{e.id}} · {{eventText[e.kind]||e.kind}} · {{date(e.started)}}</small><p>{{e.state}}</p>
+     <small v-if="e.discarded_optional?.length">已忽略格式不符的可选记录：{{e.discarded_optional.join("、")}}</small>
     </div>
    </section>
   </details>
