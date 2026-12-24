@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.post import database, worlds, people, letters, context, step
 from app.creative import assets, convert
 from app.providers import providers, profiles, bind
-from app.agency import actors
+from app.agency import actors, plans, events, background, finish
 
 NOW=86400*10
 UNKNOWN="我的小提琴昨天断了一根弦。我把它埋在梨树下了。"
@@ -94,6 +94,58 @@ class RoleContext(unittest.TestCase):
         self.assertIn("可读部分",messages[0]["content"])
         self.assertIn("已经学过的词",messages[0]["content"])
         self.assertIn("不要主动批改",messages[0]["content"])
+
+    def test_mail_times_are_metadata_not_changed_originals(self):
+        arrival=NOW-86400
+        first=self.add(self.student,"previous original",status="answered",due=arrival)
+        with self.engine.begin() as db:
+            db.execute(letters.insert().values(person=self.student,body="returning reply",reply_to=first,
+                status="incoming",sent=NOW-60,due=NOW+60))
+        self.add(self.student,"not perceived",status="paused_provider",due=NOW-100)
+        current=self.add(self.student,"new original",due=NOW-30)
+        messages=self.prompt(current)
+        meta=messages[0]["content"]
+        self.assertIn("当前时点：1970-01-11 00:00:00 UTC",meta)
+        self.assertIn("到达时点：1970-01-10 00:00:00 UTC",meta)
+        self.assertIn("写出时点：1970-01-10 23:59:00 UTC",meta)
+        self.assertIn("用户可见时点：1970-01-11 00:01:00 UTC（仍在回程）",meta)
+        self.assertIn("本次原信到达时点：1970-01-10 23:59:30 UTC",meta)
+        self.assertIn("已过 30秒",meta)
+        self.assertNotIn("not perceived",str(messages))
+        self.assertEqual(messages[1:],[{"role":"user","content":"previous original"},
+                                      {"role":"assistant","content":"returning reply"},
+                                      {"role":"user","content":"new original"}])
+
+    def test_plan_clock_on_time_late_and_new_information(self):
+        day0=NOW
+        first=self.add(self.student,"My performance is tomorrow.",status="deferred",due=day0)
+        with self.engine.begin() as db:
+            from app.providers import routes
+            db.execute(routes.insert().values(scope=f"person:{self.student}",ref="fixture"))
+            db.execute(actors.insert().values(person=self.student,mode="on",version="fixture",
+                ref="fixture",revision="v1",daily_limit=4,heartbeat_hours=24,next_heartbeat=day0+10*86400,
+                day=day0//86400,spent=1))
+            prior=db.execute(events.insert().values(person=self.student,kind="letter",token="wait-fixture",
+                letter=first,state="wait",started=day0)).lastrowid
+            db.execute(plans.insert().values(person=self.student,event=prior,letter=first,
+                due=day0+2*86400,note="Ask how the performance went.",state="pending"))
+        # Compare the same plan's context in rollback-only claim transactions.
+        def claim(at):
+            with self.engine.connect() as db:
+                tx=db.begin()
+                try:return background(db,at).messages
+                finally:tx.rollback()
+        early=claim(day0+2*86400);late=claim(day0+8*86400)
+        for msgs in (early,late):
+            self.assertIn("原计划到期：1970-01-13 00:00:00 UTC",msgs[-1]["content"])
+            self.assertIn("不能自称准时",msgs[-1]["content"])
+            self.assertNotIn({"role":"user","content":""},msgs)
+        self.assertIn("到期至今：0秒",early[-1]["content"])
+        self.assertIn("到期至今：6天",late[-1]["content"])
+        self.assertIn("当前时点：1970-01-19 00:00:00 UTC",late[0]["content"])
+        self.add(self.student,"The performance already went well.",status="answered",due=day0+86400)
+        self.assertIn("The performance already went well.",str(claim(day0+8*86400)))
+        self.assertNotIn("The performance already went well.",str(early))
 
     def test_shared_ordinary_and_autonomous_model_entry(self):
         first=self.add(self.student,UNKNOWN);second=self.add(self.reborn,UNKNOWN)

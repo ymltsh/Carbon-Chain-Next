@@ -177,7 +177,7 @@ def remembered(db,person):
 
 
 def reserve(db,c,p,kind,token,now,letter=None,plan=None):
-    from .post import context,letters
+    from .post import context,letters,utc_text,elapsed_text
     spent=usage(c,now)
     if spent>=c["daily_limit"]:return None
     ev=db.execute(insert(events).values(person=c["person"],kind=kind,token=token,letter=letter,
@@ -186,12 +186,17 @@ def reserve(db,c,p,kind,token,now,letter=None,plan=None):
     db.execute(actors.update().where(actors.c.person==c["person"]).values(day=now//DAY,spent=spent+1))
     # A background wake is explicitly a system event, never a forged user letter.
     row=db.execute(select(letters).where(letters.c.id==letter)).first() if kind=="letter" else None
-    messages=context(db,row or SimpleNamespace(person=c["person"],id=2**63-1,due=now,body=""),autonomous=True)
-    if not row:messages=messages[:-1]
+    messages=context(db,row or SimpleNamespace(person=c["person"],id=2**63-1,due=now,body=""),
+                     autonomous=True,now=now,background=row is None)
+    schedule=""
+    if plan is not None:
+        schedule=(f"；原计划：{plan.note}；原计划到期：{utc_text(plan.due)}；到期至今：{elapsed_text(now-plan.due)}。"
+                  "先依据当前时点与最新来信重新判断；若已过约定时点，不能自称准时，"
+                  "不要求固定道歉，也不虚构迟到原因。已经知道结果时不必再机械询问。")
     mem=remembered(db,c["person"])
     details=[{"kind":x.kind,"text":x.text,"event":x.event,"letter":x.letter} for x in mem]
     messages.append({"role":"system","content":POLICY+"\n本次触发："+kind+
-        ("；原计划："+plan.note if plan else "")+"\n本角色有来源的内部资料："+json.dumps(details,ensure_ascii=False)})
+        schedule+"\n本角色有来源的内部资料："+json.dumps(details,ensure_ascii=False)})
     return Work(ev.lastrowid,c["person"],c["version"],p,kind,letter,plan.id if plan else None,
                 messages,[x.id for x in mem])
 

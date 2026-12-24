@@ -1,6 +1,7 @@
 """A letter is addressed to exactly one pen pal, never a whole world."""
 import asyncio
 import time
+from datetime import datetime, timezone
 from uuid import uuid4
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -54,7 +55,19 @@ def database(path):
     return engine
 
 
-def context(db, letter, *, autonomous=False):
+def utc_text(timestamp):
+    return datetime.fromtimestamp(timestamp, timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+def elapsed_text(seconds):
+    seconds=max(0,int(seconds))
+    days, seconds=divmod(seconds,86400)
+    hours, seconds=divmod(seconds,3600)
+    minutes, seconds=divmod(seconds,60)
+    return "".join(f"{n}{unit}" for n,unit in ((days,"天"),(hours,"小时"),(minutes,"分"),(seconds,"秒")) if n) or "0秒"
+
+
+def context(db, letter, *, autonomous=False, now=None, background=False):
     p = db.execute(select(people).where(people.c.id == letter.person)).one()
     w = db.execute(select(worlds).where(worlds.c.id == p.world)).one()
     prompt = (
@@ -85,7 +98,7 @@ def context(db, letter, *, autonomous=False):
     # Legacy "no_reply" rows may be created by turning off autonomy before
     # delivery. A later failed plan can also follow a successful perception.
     # Both require positive evidence of a completed earlier decision.
-    now = int(time.time())
+    now = int(time.time()) if now is None else now
     prior = letters.alias("original")
     perceived_silence = select(agency.events.c.id).where(
         agency.events.c.person == p.id, agency.events.c.letter == letters.c.id,
@@ -99,7 +112,7 @@ def context(db, letter, *, autonomous=False):
     authored = and_(letters.c.status == "incoming", letters.c.sent <= now,
                     or_(prior.c.person == p.id, letters.c.reply_to.is_(None)))
     seen_at = case((letters.c.status == "incoming", letters.c.sent), else_=letters.c.due)
-    q = (select(letters.c.status, letters.c.body).select_from(
+    q = (select(letters.c.status, letters.c.body, letters.c.sent, letters.c.due).select_from(
         letters.outerjoin(prior, letters.c.reply_to == prior.c.id))
         .where(letters.c.person == p.id, or_(outgoing, authored))
         .order_by(seen_at.desc(), letters.c.id.desc()).limit(HISTORY_RECORDS - 1))
@@ -108,11 +121,32 @@ def context(db, letter, *, autonomous=False):
     for row in db.execute(q):
         if len(row.body) > remaining:
             break
-        history.append({"role":"assistant" if row.status=="incoming" else "user", "content":row.body})
+        history.append(row)
         remaining -= len(row.body)
-    messages = [{"role": "system", "content": prompt}, *reversed(history),
-                {"role": "user", "content": letter.body}]
-    return enrich_context(db,p.id,messages)
+    history.reverse()
+    # Metadata belongs to the same bounded, visible history. Never append it
+    # to the original bodies or let it participate in worldbook matching.
+    timing=[f"当前时点：{utc_text(now)}。以下是通信时间参照（UTC），不是书信正文。"
+            "到达时点是运输到期时间，不代表那一刻已经读到；本次实际判断发生在当前时点。"
+            "写出回信不等于用户已读；不把内部调度状态、时间戳或触发标签写进信件。"
+            "以实际过去的时间和最新已知信息判断，不捏造迟到原因。"]
+    for i,row in enumerate(history,1):
+        if row.status=="incoming":
+            timing.append(f"历史通信 {i}（你写的信）写出时点：{utc_text(row.sent)}；"
+                          f"已过 {elapsed_text(now-row.sent)}；用户可见时点：{utc_text(row.due)}"
+                          + ("（仍在回程）" if row.due>now else "（已到可见时间，未确认已读）"))
+        else:
+            timing.append(f"历史通信 {i}（收到的原信）到达时点：{utc_text(row.due)}；已过 {elapsed_text(now-row.due)}")
+    if not background:
+        timing.append(f"本次原信到达时点：{utc_text(letter.due)}；已过 {elapsed_text(now-letter.due)}")
+    prompt+="\n【时间参照】"+"\n".join(timing)
+    messages=[{"role":"system","content":prompt}, *[
+        {"role":"assistant" if row.status=="incoming" else "user","content":row.body}
+        for row in history], {"role":"user","content":letter.body}]
+    # The final empty sentinel maintains the creative insertion convention
+    # for background wakes. It is not sent as a forged new user letter.
+    decorated=enrich_context(db,p.id,messages)
+    return decorated[:-1] if background else decorated
 
 
 class EmptyReply(ValueError):
@@ -179,7 +213,7 @@ async def step(engine, delay):
                 return True
             action=agency.prepare_mail(db,row,profile,now)
             if action is None:return True
-            if action=="basic":messages=context(db,row)
+            if action=="basic":messages=context(db,row,now=now)
             db.execute(letters.update().where(letters.c.id == row.id).values(status="generating"))
     if isinstance(action,agency.Work):
         return await agency.finish(engine,delay,action)
