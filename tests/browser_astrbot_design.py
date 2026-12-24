@@ -94,6 +94,8 @@ async def main():
                         await page.mouse.move(0,0)
                         geometry=await row_geometry(page,"#connection-name",width<500)
                         if width>=1440:
+                            panel=await page.evaluate("""()=>{const p=document.createElement('div');p.style.background='var(--panel)';document.body.append(p);const c=getComputedStyle(p).backgroundColor;p.remove();return c}""")
+                            await expect(page.locator('.source-row.v-list-item--active')).to_have_css('background-color',panel)
                             shell=await page.evaluate("""()=>{
                                 const d=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return {w:r.width,h:r.height,radius:c.borderRadius,overflow:c.overflowY,border:c.borderRightWidth}};
                                 const sidebar=d('.console-sidebar'), frame=d('.ui-content-frame'), header=d('.ui-toolbar'), list=d('.ui-list-detail__list');
