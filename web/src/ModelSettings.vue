@@ -141,18 +141,18 @@ onMounted(()=>run(refresh))
   </ListDetail>
  </section>
  <section v-show="section==='routing'" class="routing-layout" aria-label="分场景路由管理">
-  <SectionPanel title="应用范围" description="角色绑定优先于全局设置。已有去信不会因切换目标而转发。">
+  <SectionPanel compact title="应用范围" description="角色绑定优先于全局设置。已有去信不会因切换目标而转发。">
    <fieldset :disabled="busy"><ConfigRow label="应用范围" control-id="route-scope"><select id="route-scope" v-model="scope" @change="routeChoice"><option value="default">全局默认</option><option v-for="p in people" :key="p.id" :value="'person:'+p.id">{{p.name}}（世界 #{{p.world}}，笔友 #{{p.id}}）</option></select></ConfigRow></fieldset>
   </SectionPanel>
-  <SectionPanel title="对话与角色决策" description="负责普通回信和自主笔友的判断。未设全局时使用启动环境。">
+  <SectionPanel compact title="对话与角色决策" description="负责普通回信和自主笔友的判断。未设全局时使用启动环境。">
    <fieldset :disabled="busy"><ConfigRow label="使用配置" control-id="route-conversation" :hint="'当前生效 · '+activeConversation"><select id="route-conversation" v-model="binding"><option v-if="scope!=='default'" value="inherit">跟随全局默认</option><option value="none">暂停新信</option><option v-for="p in providers" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}} · {{p.configured?'可用':'未配置'}}</option></select></ConfigRow></fieldset>
    <template #actions><VBtn color="primary" variant="tonal" type="button" :disabled="busy" @click="bind">保存投递目标</VBtn></template>
   </SectionPanel>
-  <SectionPanel title="记忆整理" description="独立模型接收本次原信、回信或行动和相关旧记忆。每封最多额外调用一次，单独计费。失败不影响已保存的回信。">
+  <SectionPanel compact title="记忆整理" description="独立模型接收本次原信、回信或行动和相关旧记忆。每封最多额外调用一次，单独计费。失败不影响已保存的回信。">
    <fieldset :disabled="busy"><ConfigRow label="记忆模型" control-id="route-memory" :hint="'当前生效 · '+activeMemory"><select id="route-memory" v-model="memoryChoice"><option v-if="scope!=='default'" value="inherit">跟随全局记忆设置</option><option value="off">默认处理（自主模式由角色整理）</option><option v-for="p in providers.filter(x=>x.configured)" :key="p.ref" :value="p.ref">{{p.name}} · {{p.model}}</option></select></ConfigRow></fieldset>
    <template #actions><VBtn color="primary" variant="tonal" type="button" :disabled="busy||!memoryTarget&&!['inherit','off'].includes(memoryChoice)" @click="saveMemory">保存记忆模型</VBtn></template>
   </SectionPanel>
-  <SectionPanel title="历史信件复盘" description="指导模型全局独立设置，仅在主动复盘时调用。"><template #actions><VBtn variant="text" type="button" :disabled="busy" @click="emit('study')">选择指导模型 <ArrowRight :size="16"/></VBtn></template></SectionPanel>
+  <SectionPanel compact title="历史信件复盘" description="指导模型全局独立设置，仅在主动复盘时调用。"><template #actions><VBtn variant="text" type="button" :disabled="busy" @click="emit('study')">选择指导模型 <ArrowRight :size="16"/></VBtn></template></SectionPanel>
  </section>
  </template>
  <VAlert v-if="notice||busy&&loaded" class="settings-notice" :color="failed?'error':'info'" variant="tonal" :icon="false" role="status">{{notice||'处理中…'}}</VAlert>
@@ -161,16 +161,16 @@ onMounted(()=>run(refresh))
 <style scoped>
 .model-settings{max-width:1200px;min-width:0}
 .source-head,.detail-head{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:16px;flex-wrap:wrap}
-.source-head h2,.detail-head h2{font-weight:700;font-size:16px}
+.source-head{padding:0 4px 8px}.source-head h2,.detail-head h2{font-weight:700;font-size:16px}
 .source-head small{font-size:12px;color:var(--muted)}
 .source-controls,.plain-fields,fieldset{border:0;margin:0;padding:0;min-width:0}
-.source-list{padding:0 8px 12px}
+.source-list{padding:0}
 .source-row{width:100%;text-align:left;min-width:0;margin:4px 0}
 .source-row :deep(.v-list-item-title){font-size:14px;font-weight:650;white-space:normal;overflow-wrap:anywhere}
 .source-row :deep(.v-list-item-subtitle){font-size:12px;white-space:normal;overflow-wrap:anywhere}
 .source-row :deep(.v-list-item__spacer){width:8px}
 .source-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--muted);background:var(--panel)}
-.source-select{display:none;padding:0 16px 12px}
+.source-select{display:none;padding:0 4px 4px}
 .detail-head{border-bottom:1px solid var(--line)}
 .detail-head>div{min-width:140px;flex:1}
 .detail-head p,.group-note{font-size:12px;overflow-wrap:anywhere}
@@ -178,6 +178,6 @@ onMounted(()=>run(refresh))
 .group-title.divided{border-top:1px solid var(--line);margin-top:8px}
 .group-note{padding:12px 16px}
 .settings-notice{margin-top:16px;overflow-wrap:anywhere}
-.routing-layout{display:grid;gap:16px;max-width:1000px}
-@media(max-width:900px){.source-select{display:block}.source-list{display:none}}
+.routing-layout{max-width:1000px}
+@media(max-width:960px){.source-select{display:block}.source-list{display:none}}
 </style>

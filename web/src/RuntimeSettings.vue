@@ -65,7 +65,7 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
  <section v-show="section==='startup'" class="startup-layout" aria-label="下次启动设置">
   <SectionPanel v-if="!options" :title="busy?'正在读取服务配置…':'未能读取服务配置。'"><template #actions><VBtn v-if="!busy" variant="text" @click="run(loadRuntime)"><RefreshCw :size="16"/>重试</VBtn></template></SectionPanel>
   <template v-else>
-   <SectionPanel title="当前运行配置" description="修改下方表单不会中断当前服务。">
+   <SectionPanel compact title="当前运行配置" description="修改下方表单不会中断当前服务。">
     <ConfigRow label="监听地址"><span>{{options.active.host}}:{{options.active.port}}</span></ConfigRow>
     <ConfigRow label="单程投递"><span>{{options.active.delay}} 秒</span></ConfigRow>
     <ConfigRow label="传输协议"><StatusBadge :tone="options.active.https?'success':'warning'">{{options.active.https?'HTTPS':'HTTP'}}</StatusBadge></ConfigRow>
@@ -73,14 +73,14 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
     <p v-if="options.overrides.length" class="runtime-note hint">启动环境优先：{{options.overrides.join('、')}}。这些变量仍会覆盖相应的保存值。</p>
    </SectionPanel>
    <form @submit.prevent="save" class="startup-form">
-    <SectionPanel title="网络与投递" description="仅在下次手动重启后应用。">
+    <SectionPanel compact title="网络与投递" description="仅在下次手动重启后应用。">
      <fieldset :disabled="busy||!options">
       <ConfigRow label="监听 IPv4" control-id="runtime-host"><input id="runtime-host" required v-model.trim="form.host"/></ConfigRow>
       <ConfigRow label="端口" control-id="runtime-port"><input id="runtime-port" type="number" required min="1" max="65535" v-model.number="form.port"/></ConfigRow>
       <ConfigRow label="单程秒数" control-id="runtime-delay"><input id="runtime-delay" type="number" required min="0" max="2147483647" v-model.number="form.delay"/></ConfigRow>
      </fieldset>
     </SectionPanel>
-    <SectionPanel title="传输安全" description="局域网推荐 HTTPS；已明确允许的可信局域网 HTTP 也可管理设置。">
+    <SectionPanel compact title="传输安全" description="局域网推荐 HTTPS；已明确允许的可信局域网 HTTP 也可管理设置。">
      <fieldset :disabled="busy||!options">
       <ConfigRow label="使用 HTTPS（推荐）" control-id="runtime-https"><input id="runtime-https" type="checkbox" v-model="form.https"/></ConfigRow>
       <template v-if="form.https">
@@ -94,7 +94,7 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
       <ConfigRow v-if="!form.https && form.host!=='127.0.0.1'" label="我确认仅在可信隔离网络使用明文 HTTP（口令和信件均不加密）" control-id="runtime-allow-http"><input id="runtime-allow-http" type="checkbox" v-model="form.allow_http"/></ConfigRow>
      </fieldset>
     </SectionPanel>
-    <SectionPanel title="服务口令" description="局域网模式需要至少 12 位的独立口令。">
+    <SectionPanel compact title="服务口令" description="局域网模式需要至少 12 位的独立口令。">
      <fieldset :disabled="busy||!options">
       <ConfigRow label="新服务口令" control-id="runtime-password"><input id="runtime-password" type="password" maxlength="1024" autocomplete="new-password" v-model="form.password" placeholder="留空不更改"/></ConfigRow>
       <ConfigRow v-if="options.has_saved_password" label="清除已存口令（仅限本机）" control-id="runtime-clear-password"><input id="runtime-clear-password" type="checkbox" v-model="form.clear_password"/></ConfigRow>
@@ -105,10 +105,10 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
   </template>
  </section>
  <section v-show="section==='backups'" class="startup-layout" aria-label="本地备份与恢复">
-  <SectionPanel title="本地快照" description="仅在服务器上生成文件，不下载、不上传。">
+  <SectionPanel compact title="本地快照" description="仅在服务器上生成文件，不下载、不上传。">
    <ConfigRow label="创建快照" hint="快照保留信件与设定，不含模型密钥、服务口令、TLS 私钥或浏览器草稿。恢复后需要重新配置，旧信不会自动转寄。"><VBtn color="primary" variant="tonal" type="button" :disabled="busy" @click="backup">创建本地快照</VBtn></ConfigRow>
   </SectionPanel>
-  <SectionPanel title="已有快照" description="恢复到全新目录，不会覆盖或切换正在使用的信箱。">
+  <SectionPanel compact title="已有快照" description="恢复到全新目录，不会覆盖或切换正在使用的信箱。">
    <template #actions><VBtn variant="text" :disabled="busy" type="button" @click="run(loadBackups)"><RefreshCw :size="16"/>刷新</VBtn></template>
    <p v-if="!backupsLoaded" class="runtime-note hint">{{busy?'正在读取快照…':'未能读取快照。'}}</p>
    <div v-else-if="!copies.length" class="runtime-note hint"><p>还没有本地快照</p><small>创建快照后会在这里列出。</small></div>
@@ -128,7 +128,7 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
 .runtime-settings{max-width:1000px;min-width:0}
 .transport-warning,.settings-notice{margin:0 0 16px;overflow-wrap:anywhere}
 .settings-notice{margin:16px 0 0}
-.startup-layout,.startup-form{display:grid;gap:16px}
+.startup-layout,.startup-form{display:block}
 .runtime-note{padding:12px 16px;overflow-wrap:anywhere}
 fieldset{border:0;padding:0;margin:0;min-width:0}
 .snapshot-list{padding:8px}
