@@ -100,3 +100,22 @@ Alpha 稳定性修复的离线回归结果：41 项后端测试通过；vue-tsc�
 - 新增独立实际 HTTP + CDP 检验读信 16px/1.7、桌面实际正文宽 603.83px（起点 713.84px），移动长信高度 788.44px（起点 858.22px）、主触点 44px；只显示一次来信身份；寄信方向、重试/等待自主管理额度/暂缓/暂停/生成/未回信/已送达等真实状态和失败原因维持。对照核对中英文原文与换行未改变。
 - 1440/390 实测平台 CJK 正文实际 face 及字形；显式日语、韩语、繁中 locale 实际 Noto CJK JP/KR/TC face，均非网络字体，无外部浏览器请求。此为排版选择而非语言识别。平台字体可用性与 OS 输入法、实际触屏、读屏及完整 WCAG 仍不在验收范围。
 - 临时数据与本机模型替身，不涉及真实凭据、真实信箱、外部模型或实际部署。图片仅文档测试资源。
+
+## 显式可信局域网 HTTP 管理
+
+起点 main `3129a80e8633c614f142669b5ba2ad741076b105`。先在旧实现复现：有效的私有 IPv4、12 位以上口令及 NEXT_ALLOW_HTTP=1 下，GET /api/backups 返回 403；模拟 HTTPS-only 活动服务上的明文 GET /api/runtime 却未使用同一管理 guard。修复后活动本机、HTTPS 及显式可信 LAN HTTP 使用一致的管理策略；下次启动表单不能解除活动限制，也不信任转发协议字段。明文 LAN 不接受新 TLS 文件，已保存的证书可继续启用。网页不渲染明文上传入口；HTTPS 仍是推荐，已授权 LAN HTTP 不是违规状态。
+
+- 新增及扩展 runtime/backup 6/6 全部通过；64/64 后端通过；vue-tsc/Vite 生产构建通过。测试覆盖正确/错误 Host、Origin、JSON、过期信箱标识、Basic auth、禁用明文启动、HTTPS 活动服务不能凭请求字段切换到 HTTP，禁止公网监听，保存只下次启动生效、环境优先和保存的明确授权在重启后生效。快照和非覆盖恢复未改变源信箱、秘密未回显或纳入副本。临时实际 HTTPS 证书及两次真实服务启动、HTTPS 备份通过。
+- 既有九套真实 Chromium 全部 exit 0（drafts、creative、study、agency_panel、agency_e2e、recovery、inbox_pages、unslop、ui_redesign），含本机管理备份、两壳明暗主题 320/360/390/1440、旧链接和草稿作用域；新增 LAN 专项合计十套。
+- 新增 `tests/browser_lan_http.py`：真实 Chromium、随机口令及合成空库、真实 Uvicorn HTTP，实际浏览器从服务设置保存延迟、创建快照、恢复至新目录，核对三次 POST、当前信箱及延迟不变、明文通知、HTTPS 选中时无文件输入；390px 无横向溢出。云环境私有 IPv4 绑定返回 EADDRNOTAVAIL，故使用 `--simulated-listener`，仅测试监听改用回环，通过严格限定目标 origin 的本地测试桥传递真实 LAN Host、Origin 及 Basic auth，活动服务策略未改变。未通过公网传送数据、未信任代理协议标头。模拟测试通过，不等同实体 Debian 服务器或独立设备从真实 LAN 访问验收。
+- 正常私有 IPv4 测试可在拥有所选本机私有地址的设备上运行：
+
+```sh
+(cd web && npm run build)
+# 可选：CCN_TEST_LAN_HOST 指定本机实际私有 IPv4
+PYTHONPATH=. CHROMIUM_BIN=/path/to/chromium .venv/bin/python tests/browser_lan_http.py
+# 受限网络命名空间：仅测试桥与回环监听
+PYTHONPATH=. CHROMIUM_BIN=/path/to/chromium .venv/bin/python tests/browser_lan_http.py --simulated-listener
+```
+
+用户的实际服务器、信箱和凭据未访问；没有外部模型请求或部署。部署及证书升级操作见 [局域网访问](DEPLOYMENT.md#局域网访问)。
