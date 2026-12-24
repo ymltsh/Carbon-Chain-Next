@@ -17,7 +17,8 @@
 
 - [通信 UI 与独立控制台](UI_SURFACES.md) · 产品导航、职责、两套范围和旧链接迁移
 - [历史 Unslop 视觉精修](UNSLOP.md) · 当时的实际审查、九步精修、前后对照及 CJK 字体实测
-- [Corporate Clean UI 设计规范](UI_DESIGN.md) · StyleKit、Vuetify、连续信箱布局、组件尺度、截图与验收
+- [WebUI 设计体系](UI_DESIGN.md) · AstrBot 参考、统一共享组件、实际截图与复验
+- [AstrBot 参考与组件规范](ASTRBOT_UI.md) · 固定版本、实际源文件、官方可视示例及组件契约
 - [产品设计](../DESIGN.md) · 一段跨世界通信的完整体验与当前功能边界
 - [设计哲学](../PHILOSOPHY.md) · 角色自主性、信息差、遗忘和学习辅助的边界
 - [角色体验与已知问题](../issues.md) · 真实模型抽样与剩余边界

@@ -7,6 +7,8 @@ The production frontend uses dependencies through npm, pinned with package-lock.
 - [Lucide Vue](https://lucide.dev/) — ISC, existing product icon family, unchanged by this migration.
 - [Vue](https://github.com/vuejs/core), [Vite](https://github.com/vitejs/vite) — MIT, existing runtime and build tools.
 
-Referenced visual guidelines are [StyleKit Corporate Clean v1.0.0](https://www.stylekit.top/en/styles/corporate-clean), [Email Inbox](https://www.stylekit.top/zh/templates/email-inbox), and [Fixed Sidebar layout](https://www.stylekit.top/en/styles/sidebar-fixed). Their principles informed an independently implemented UI; no template assets or source have been copied.
+- [Outfit](https://github.com/Outfitio/Outfit-Fonts) and [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) — SIL Open Font License 1.1, independently packaged through @fontsource-variable/outfit@5.3.1 and @fontsource-variable/noto-sans@5.3.1. Fonts are bundled and served from the local web application; no CDN. Original copyright and OFL text are included in [public/licenses](public/licenses/) and copied into the production static assets by Vite.
+
+Visual reference: [AstrBot v4.29.4 WebUI](https://github.com/AstrBotDevs/AstrBot/tree/v4.29.4/dashboard), with specific design/structure evidence in [ASTRBOT_UI](../docs/ASTRBOT_UI.md). This project independently implements its own UI around its original letter-delivery API and does not copy AstrBot source code, logos, assets, or example/customer data. AstrBot is a design reference only, not a dependency.
 
 For distributions of bundled web assets, retain the associated dependency licenses and notices. The source checkout and local build use the original npm packages.

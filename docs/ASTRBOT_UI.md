@@ -8,6 +8,7 @@
 
 | 来源 | 可执行结论 |
 | --- | --- |
+| [AGENTS.md](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/AGENTS.md)、[贡献指引](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/CONTRIBUTING.md) | 编写可复用组件、避免重复实现；对话框标题、text/tonal 动作风格保持一致；评审同步导航文档和相关截图。将同类约定落实为下面的共享组件契约与实际截图验收。 |
 | [LightTheme](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/theme/LightTheme.ts)、[DarkTheme](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/theme/DarkTheme.ts) | 白色浅主题；深色 #1a1a1a 画布、#242424 surface；主蓝浅 #3c96ca、深 #5ba4d4；中性分隔、边框与语义反馈独立 |
 | [字号/圆角](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/scss/_variables.scss)、[全局组件入口](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/plugins/vuetify.ts) | Outfit + Noto Sans 和 CJK 系统 fallback；14px 正文、12px 辅助、24px 页面标题，8px 基础圆角，真实 Vuetify 全局 defaults |
 | [FullLayout](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/layouts/full/FullLayout.vue)、[侧栏](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/layouts/full/vertical-sidebar/VerticalSidebar.vue)、[顶栏](https://github.com/AstrBotDevs/AstrBot/blob/v4.29.4/dashboard/src/layouts/full/vertical-header/VerticalHeader.vue) | 40px 桌面工具栏，245px 固定导航（原版另有 56px 收起轨）；应用 chrome 连续、12px 内容 frame、6px 窗口余量，内容独立滚动；导航行约 36–38px，8px选中层；ChatUI 不显示完整控制台导航 |

@@ -1,6 +1,6 @@
 # Unslop · 视觉质量复核（历史）
 
-以下记录的是当时的视觉精修和实测，当前生产视觉已迁移至 [Corporate Clean](UI_DESIGN.md)。
+以下记录的是当时的视觉精修和实测，当前生产视觉采用 [WebUI 设计体系](UI_DESIGN.md)。
 
 方法来自 Damir Sokolovsky (@heydamir) 的 [Unslop](https://github.com/heydamir/unslop/tree/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd)，固定版本 `7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd`，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本轮阅读了 [SKILL](https://github.com/heydamir/unslop/blob/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd/skills/unslop/SKILL.md)、[signs](https://github.com/heydamir/unslop/blob/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd/skills/unslop/references/signs.md)、[CJK](https://github.com/heydamir/unslop/blob/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd/skills/unslop/references/cjk.md)、[tokens](https://github.com/heydamir/unslop/blob/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd/skills/unslop/references/tokens.md) 及 refs、visuals，并查看其 dashboard 改造参考图。本项目独立应用并调整审查方法，未复制参考图、源代码或安装/执行项目脚本。
 

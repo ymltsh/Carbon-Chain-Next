@@ -1,68 +1,52 @@
-# Carbon Chain Next · Corporate Clean 产品界面规范
+# Carbon Chain Next · WebUI 设计体系
 
-本版按用户选定的 [StyleKit Corporate Clean v1.0.0](https://www.stylekit.top/en/styles/corporate-clean) 实际 design.md 和组件示例进行生产前端迁移，不是在先前自制主题上只换色。连续三栏信箱参考 [StyleKit Email Inbox](https://www.stylekit.top/zh/templates/email-inbox) 实际模板；[Fixed Sidebar](https://www.stylekit.top/en/styles/sidebar-fixed) 只提供固定导航与内容区域的结构依据，不混合视觉主题。原先通过评审的通信 UI 与独立控制台任务边界继续保留，见 [UI_SURFACES](UI_SURFACES.md)。AstrBot 等成熟应用曾作为架构参考；本版不复制任何第三方产品代码、商标、邮件示例或营销页面。
+当前生产视觉以用户实际使用的 AstrBot **v4.29.4** WebUI 为参考，不混合其他风格；[参考版本、源文件、官方可视证据和逐项组件契约](ASTRBOT_UI.md) 是本项目执行规范。此前 Corporate Clean/Unslop 等保留在历史提交和 [Unslop 历史记录](UNSLOP.md)，不是当前样式指令。
 
-## 规范的单一来源
+## 单源设计实现
 
-- [uiTheme.ts](../web/src/uiTheme.ts) 定义唯一明暗语义色 palette，同一份 token 生成真实 Vuetify theme 和根 CSS custom properties；[appearance.ts](../web/src/appearance.ts) 只管理本机主题选择。
-- [style.css](../web/src/style.css) 统一基础尺寸、文字、布局、Vuetify 与原生控件的语义样式、响应式和减少运动偏好。新增工作区优先使用已注册标准组件和类，不为每页重新发明颜色、边框、字号、阴影或交互状态。
-- Vue + Vuetify **3.7.11**（MIT）和 @mdi/js **7.4.47**（Apache-2.0）均版本锁定，沿用现有 Vue/TypeScript/Vite/Lucide。引入实际 VApp、VCard、VBtn、VList/VListItem、VChip、VAlert、VAvatar 等；不导入管理模板、图表、远程字体或 CDN。现有原生 select、number/checkbox/file/textarea、语义 form 和 dialog 保留其浏览器行为、标签与焦点边界。详见 [第三方组件说明](../web/THIRD_PARTY_NOTICES.md)。
-- 同源 HTTP、共享信箱 composable、hash 路由、各管理面板的业务请求与确认流程不变，不使用演示数据替代实际 API。任何适用的错误、禁用、加载、空态和确认语义必须保留。
+- [uiTheme.ts](../web/src/uiTheme.ts)：真实 Vuetify 和原生 CSS 同一语义 palette。浅色白画布、主蓝 #3c96ca；深色 #1a1a1a 画布、#242424 chrome 与 surface、#5ba4d4 主蓝；只在全局导航、主操作和链接强调，模型/角色来源列表使用中性选中。
+- [ui/](../web/src/ui)：实际共享 Vue/Vuetify 组件，而非页面复制 CSS。AppShell、PageTitle、SectionPanel、ConfigRow、ListDetail、SectionTabs、ActionBar、StatusBadge、EmptyState、DialogTitle 负责统一行为与视觉；原生表单和 dialog 保留真正的 labels、输入类型、焦点、安全确认。样式分为基础 adapter、共享组件、应用 shell 和阅读专用布局；禁止每页重复配色/按钮/通用表单规则。
+- Vuetify 3.7.11 与 MDI SVG 沿用锁定版本，本轮独立加入 Outfit/Noto Sans OFL 本地字体；不下载运行时外部字体，不复制第三方模板。参见 [第三方依赖/许可](../web/THIRD_PARTY_NOTICES.md)。
 
-| 规则 | 落地标准 |
+| 角色 | 当前规则 |
 | --- | --- |
-| 浅色 | StyleKit 主蓝 `#1e40af`、canvas `#f8fafc`、surface `#ffffff`、正文 `#0f172a`、focus `#3b82f6`。原次文字 `#64748b` 在浅蓝选中面实测对比不足 4.5:1，正文次文字改为 `#607088`；控件边线 `#76869b`，装饰线 `#e5e7eb`，选中面 `#eff6ff`。单蓝强调、成功/警告/错误提供文本/图标 |
-| 深色适配 | CCN 自行做语义映射，非 StyleKit 官方暗色规范：canvas `#131922`、surface `#1c2532`、正文 `#e7edf6`、次文字 `#a4b1c3`、主操作和焦点 `#93b4ff`、选中 `#27364d` |
-| 字型 | 本机 CJK 优先及系统回退，不下载字体；标题 30px，章节 20px，正文 16px/1.65，辅助说明 12–14px，控件 14–16px；CJK 400/500/700，按明确配置语言选择排版 locale，不识别或翻译原信；信件保留逐字原文与换行，正文行长约 70ch 且宽度不超过 680px |
-| 尺度 | 8px 主节奏、常用 8/16/24/32px；小图标和字型允许 4/12px 微调。64px 桌面应用页头、56px 移动；240px 固定式目录/导航，控制台主区最大 1120px，单列设置表单最大 640px。卡片圆角12px、控件8px、状态胶囊；仅必要表面浅阴影，不套层层卡片 |
-| 控件 | 所有主要操作至少 44px，键盘可触达；标准按钮、列表、表单、反馈与状态由 Vuetify 和统一原生控件规则控制。原生文件、选择及数值控件作用不变，select 保留真实箭头。不会凭视觉隐藏已保存凭据或授权边界 |
-| 运动 | 仅短反馈，150ms ease-out；按减少运动偏好停用；不采用营销 hero、大卡抬升、渐变、循环动作或无意义插画 |
-| 对比与焦点 | 普通文字 ≥4.5:1、重要非文字/焦点 ≥3:1、可见偏移焦点。320 CSS px 重排，真实按钮与链接语义、原生标签，抽屉 Escape/焦点恢复。参照 [WCAG 2.2](https://www.w3.org/TR/WCAG22/)，不是全量合规声明 |
+| 应用 frame | 桌面40px紧凑工具栏，245px导航，内容 12px 圆角边框和6px外余量、独立滚动，导航 38px 行/8px圆角；移动56px工具栏和临时导航/通讯录，不要求固定侧栏 |
+| 页内层级 | 24px/700 页面标题、19px 分节、14px 正文、12–13px说明；常规内容上限1200px，概览上限1560px但内层主要业务容器有界，服务/设定面按内容适宽；16px分组/卡间距，不反复套卡 |
+| 设置行 | 60px最小、12×16px padding；左说明标题14px/700、说明12.5px；右控件≤270px，长地址可360px，长设定/预览独立满宽；720px以下堆叠；装饰分隔线低对比，控件边界和焦点不依赖装饰线 |
+| 模型与角色工作台 | 一个16px统一面板、300px源/列表、内部分隔及右详情；窄屏堆叠或原生选择。选中列表中性层，导航蓝强调；保存/状态明确，实际 API 版本/作用域约束不变 |
+| 通信 | 独立通信 shell、通讯录、服务端分页当前预览和阅读三栏；正文16px/1.7系统 CJK 栈、原文不改，阅读非配置行；筛选仅本页已加载预览/状态，不额外请求正文，不持久化；翻页/角色切换即清空 |
+| 控件/可访问 | 可见键盘偏移焦点、真实 native label/按钮、状态文字/图标，移动主要控件44px、写信/主要提交44px；普通文本≥4.5、重要非文字≥3，对比和320 CSS px 重排抽样，非完整 WCAG 声明 |
+| 视觉效果 | 独立明暗、实际静态资产，快速反馈、减少运动偏好，无营销特效、无伪统计、无模态套模态；当前工作区不出现完整控制台管理导航 |
 
-## 各工作区应用
+所有功能仍使用实际业务 API、现有安全校验、模型与信箱作用域、原信及草稿、LAN HTTP/TLS约束、非覆盖备份恢复；没有接入 AstrBot 服务、权限或业务功能。完整任务边界见 [UI_SURFACES](UI_SURFACES.md)。
 
-| 界面 | 结构与真实状态 |
+## 实际生产预览
+
+以下为隔离合成临时数据、真实 Chromium 渲染，非 mock 或生成图；不包含真实用户信箱、模型密钥、第三方商标或用户参考图。
+
+| 界面 | 实际图 |
 | --- | --- |
-| 通信 | 桌面固定通讯录 + 当前页信件列表 + 独立滚动阅读，连续表面、细分隔线和选中边标；不将列表/阅读分别包成圆角卡。读取/写信/草稿/复盘优先。较窄时通讯录折叠，760px 以下列表/阅读互斥；旧 URL/标识和阅读返回保留。筛选仅匹配**当前已加载页的预览及投递状态**，不搜索整库、不额外请求正文、不保存筛选词；翻页或切换笔友即清空。 |
-| 空库概览 | 单一明确下一步（创建世界、添加笔友）和真实模型/单程投递状态，不把零值放大成统计卡，不复制第二套管理菜单。 |
-| 有数据概览 | 真实 catalog 数量及有界的世界/笔友目录、就绪状态；“已配置”不等于服务连通。 |
-| 世界与笔友 | 标准连接式列表/详情、单列编辑、明确保存/取消与打开某笔友信箱，管理范围独立。 |
-| 模型连接/路由 | 独立连接列表和受限宽度表单、用途分节；原模型版本、密钥不回显、地址变更、路由冻结与显式确认不变。 |
-| 创作资源 | 标准预览/确认分节、保留原文与各支持字段/截断提示；不把暂存预览写入别的角色。 |
-| 自主与调试 | 配置、授权、事件、计划、日记/记忆/状态按既有分类分节，保留确认/预算/取消/暂停与来源。 |
-| 服务与备份 | 活动/下次启动分离，HTTP LAN 明文提示及 TLS 文件上传限制不变；服务口令、证书、非覆盖快照与恢复等行为仍由后端管理。 |
-| 学习与复盘 | 学习配置独立；短时复盘对话框保留原信、指导、缓存/关闭及原信范围。写信仍用原生 dialog，确保草稿及焦点语义。 |
+| 控制台空库 | ![任务导向概览](ui-preview/02-console-empty-light.png) |
+| 通信深色 | ![三栏独立通信](ui-preview/04-mailbox-dark.png) |
+| 通信浅色 | ![浅色阅读](ui-preview/04-mailbox-light.png) |
+| 模型连接 | ![单一工作台、配置行](ui-preview/06-models-dark.png) |
+| 服务设置 | ![统一配置行](ui-preview/12-runtime-dark.png) |
+| 世界与笔友 | ![列表详情](ui-preview/20-console-people-dark.png) |
+| 自主笔友 | ![自主配置](ui-preview/07-autonomy-dark.png) |
+| 创作资源 | ![资源导入](ui-preview/08-import-light.png) |
+| 移动端 | <img src="ui-preview/10-mobile-reading.png" width="220" alt="窄屏阅读"> <img src="ui-preview/11-mobile-navigation-dark.png" width="220" alt="控制台菜单"> |
 
-## 实际生产渲染
-
-全部来自独立临时合成世界、角色和信件，与试验原型不同，是实际应用接口和真实 Chromium 渲染。截图不含真实凭据、用户信箱与供应商数据，仅文档资源。
-
-| 界面 | 预览 |
-| --- | --- |
-| 空通信 | ![空通信](ui-preview/01-mail-empty-light.png) |
-| 空库控制台 | ![任务导向的空库](ui-preview/02-console-empty-light.png) |
-| 桌面通信（浅色） | ![连续三栏](ui-preview/04-mailbox-light.png) |
-| 桌面通信（深色） | ![连续三栏深色](ui-preview/04-mailbox-dark.png) |
-| 模型连接 | ![连接列表与单列详情](ui-preview/06-models-light.png) |
-| 控制台概览 | ![真实目录](ui-preview/19-console-overview-dark.png) |
-| 世界与笔友 | ![管理范围](ui-preview/20-console-people-dark.png) |
-| 服务设置 | ![服务与备份](ui-preview/12-runtime-light.png) |
-| 移动端 | <img src="ui-preview/10-mobile-reading.png" width="220" alt="窄屏通信阅读"> <img src="ui-preview/11-mobile-navigation-dark.png" width="220" alt="独立控制台导航"> |
-
-## 构建和验证
-
-生产依赖新增后请先 `npm ci`，再构建。测试使用隔离临时 SQLite 和本机替身，不调用真实模型。
+## 复验
 
 ```sh
 .venv/bin/python -m unittest discover -s tests -v
 (cd web && npm ci && npm run build)
 export CHROMIUM_BIN=/path/to/chromium
-for s in drafts creative study agency_panel agency_e2e recovery inbox_pages unslop ui_redesign stylekit; do
+for s in drafts creative study agency_panel agency_e2e recovery inbox_pages unslop ui_redesign stylekit astrbot_design; do
   PYTHONPATH=. .venv/bin/python tests/browser_${s}.py || exit 1
 done
-# 实际私有 IPv4，受限云环境可加 --simulated-listener
 PYTHONPATH=. .venv/bin/python tests/browser_lan_http.py --simulated-listener
 git diff --check
 ```
 
-`CCN_UI_SHOTS` 为全工作区实拍路径，`CCN_STYLEKIT_SHOTS` 为新增宽屏/窄屏专项路径。历史 [Unslop 视觉精修](UNSLOP.md) 保留当时的前后图与实测，已由当前规范取代；验收见 [ACCEPTANCE](ACCEPTANCE.md)。不宣称实体手机软键盘、实际目标设备或全量 WCAG 2.2 已验收。
+历史命名 `browser_stylekit.py` 保留实际分页范围/预览筛选与工作流，但视觉断言按当前规范。新 `browser_astrbot_design.py` 检验实际共享组件与桌面/移动几何、原版式frame、模型工作台、左右配置行及实际本机托管字体；`CCN_UI_SHOTS`、`CCN_ASTRBOT_SHOTS` 可输出合成实图。具体结果和未验范围见 [ACCEPTANCE](ACCEPTANCE.md)。
