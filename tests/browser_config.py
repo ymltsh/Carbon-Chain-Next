@@ -38,6 +38,15 @@ async def check_config(page, origin, client, headers):
         await modal.get_by_label('使用配置').select_option(profile['ref'])
         await modal.get_by_role('button',name='保存投递目标').click()
         await expect(modal.get_by_role('status')).to_contain_text('已更新')
+        await modal.get_by_label('记忆模型').select_option(profile['ref'])
+        page.once('dialog',lambda d:d.accept())
+        await modal.get_by_role('button',name='保存记忆模型').click()
+        await expect(modal.get_by_role('status')).to_contain_text('已保存记忆模型')
+        cfg=(await client.get('/api/settings',headers=headers)).json()
+        assert cfg['memory']['default']['ref']==profile['ref']
+        await modal.get_by_label('记忆模型').select_option('off')
+        await modal.get_by_role('button',name='保存记忆模型').click()
+        await expect(modal.get_by_text('当前生效 · 默认处理（无额外请求）')).to_be_visible()
         assert requests==[]
         page.once('dialog',lambda d:d.accept())
         await modal.get_by_role('button',name='测试已保存连接').click()

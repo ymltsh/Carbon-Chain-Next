@@ -266,7 +266,7 @@ onUnmounted(()=>clearInterval(timer))
  <div class="row"><button type="button" @click="editor?.close()">{{mode==='写信'?'稍后再写':'取消'}}</button>
  <v-btn type="submit" :disabled="busy||locked||(mode==='写信'&&!canSend)">{{mode==='写信'?'寄出信件':'保存'}}</v-btn></div>
 </form></dialog>
-<dialog ref="configDialog" @close="showConfig=false"><ModelSettings v-if="showConfig" :api="api" :people="catalog.people" @close="configDialog?.close()" @changed="run(updateCatalog)"/></dialog>
+<dialog ref="configDialog" @close="showConfig=false"><ModelSettings v-if="showConfig" :api="api" :people="catalog.people" @close="configDialog?.close()" @changed="run(updateCatalog)" @study="configDialog?.close();study?.settings()"/></dialog>
 <dialog ref="runtimeDialog" @close="showRuntime=false"><RuntimeSettings v-if="showRuntime" :api="api" @close="runtimeDialog?.close()"/></dialog>
 <dialog ref="creativeDialog" @close="showCreative=false"><CreativeImport v-if="showCreative" :api="api" :world="world" :person="person" :world-name="current?.name||''" :person-name="pal?.name||''" @changed="imported" @close="creativeDialog?.close()"/></dialog>
 <LetterStudy v-if="ready" ref="study" :api="api" @available="studyEnabled=$event"/>

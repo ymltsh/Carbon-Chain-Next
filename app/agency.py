@@ -11,7 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Column, ForeignKey, Integer, String, Table, Text, select, func
 from sqlalchemy.dialects.sqlite import insert
 from .db import schema
-from .memory import notes, recall, index_note
+from . import memory_model
+from .memory import notes, recall, save_records, Memo
 from .providers import effective, profiles, bindings
 
 actors=Table("actor_settings",schema,Column("person",ForeignKey("people.id"),primary_key=True),
@@ -45,12 +46,6 @@ class Settings(BaseModel):
     heartbeat_hours:int=Field(ge=1,le=168)
     ref:str|None=Field(default=None,max_length=80)
     revision:str|None=Field(default=None,max_length=80)
-
-
-class Memo(BaseModel):
-    model_config=ConfigDict(extra="forbid",strict=True)
-    kind:Literal["experienced","heard","inferred"]
-    text:str=Field(min_length=1,max_length=500)
 
 
 class Plan(BaseModel):
@@ -136,6 +131,7 @@ def info(person:int,req:Request):
                 "eligible":bool(p and p.ready),"needs_rebind":c["mode"]!="off" and not ready(c,p),
                 "plans":[dict(x) for x in db.execute(select(plans.c.id,plans.c.due,plans.c.note)
                           .where(plans.c.person==person,plans.c.state=="pending").order_by(plans.c.due)).mappings()],
+                "memory_jobs":memory_model.recent(db, person),
                 "events":[{**x,"discarded_optional":json.loads(x["discarded_optional"]) if x["discarded_optional"] else []}
                           for x in db.execute(select(events.c.id,events.c.kind,events.c.state,events.c.started,
                             decision_diagnostics.c.discarded_optional).outerjoin(decision_diagnostics,
@@ -192,11 +188,14 @@ POLICY="""现在以这位角色的身份做一次自主判断，不是每次都�
 write 必须有非空字符串 body（仅书信正文，最多12000字符），wait 或 silence 的 body 必须省略或为空字符串。
 wait 必须提供 plan 对象；write 或 silence 也可安排计划，plan:{"after_seconds":300至2592000之间的整数,"note":"非空短计划字符串，最多400字符"}。
 不要使用日期、字符串数字或小数代替整数秒。超过30天的目标，先约定不超过30天的复查，届时根据新信息再安排剩余时间。
-可选 memories 为数组，最多3项，每项对象 {"kind":"experienced|heard|inferred","text":"简短有来源的认知字符串，最多500字符"}；
+{records}
+没有命令、外部工具、文件或额外收件人。计划到期后先看新信息，再决定是否行动。"""
+
+SPLIT_RECORDS = "只负责行动和计划，可附第一人称 diary、state 字符串，各最多800和400字符。记忆另行处理，省略 memories 和 summary。"
+INLINE_RECORDS = """可选 memories 为数组，最多3项，每项对象 {"kind":"experienced|heard|inferred","text":"简短有来源的认知字符串，最多500字符"}；
 有助于日后回忆时，在记忆中保留你读懂的原文关键词或人名，如“小提琴（violin）”。听说与推测仍应保留不确定性。
 diary（第一人称日记）、state（当下状态）、summary（仅归纳提供的既有记忆）均须是字符串而不是对象、数组或数字，长度上限分别为800、400、800字符。
-可选字段没有依据时省略，不要编造共同经历。格式错误的可选记录会丢弃，行动或计划格式无效则不执行。
-没有命令、外部工具、文件或额外收件人。计划到期后先看新信息，再决定是否行动。"""
+可选字段没有依据时省略，不要编造共同经历。格式错误的可选记录会丢弃，行动或计划格式无效则不执行。"""
 
 
 @dataclass
@@ -211,9 +210,10 @@ class Work:
     messages:list
     sources:list
     offered_plans:tuple[int,...]
+    separate_memory:bool = False
 
 
-def reserve(db,c,p,kind,token,now,letter=None,plan=None):
+def reserve(db,c,p,kind,token,now,letter=None,plan=None,separate_memory=False):
     from .post import context,letters,utc_text,elapsed_text
     spent=usage(c,now)
     if spent>=c["daily_limit"]:return None
@@ -245,13 +245,14 @@ def reserve(db,c,p,kind,token,now,letter=None,plan=None):
          "recorded_at": utc_text(x.created)}
         for x in mem
     ]
-    messages.append({"role":"system","content":POLICY+"\n本次触发："+kind+
+    policy = POLICY.replace("{records}", SPLIT_RECORDS if separate_memory else INLINE_RECORDS)
+    messages.append({"role":"system","content":policy+"\n本次触发："+kind+
         schedule+"\n本角色有来源的内部资料（按记录时间排列，旧印象可能已改变，不必刻意提起）："+json.dumps(details,ensure_ascii=False)})
     return Work(ev.lastrowid,c["person"],c["version"],p,kind,letter,plan.id if plan else None,
-                messages,[x.id for x in mem],tuple(x.id for x in pending))
+                messages,[x.id for x in mem],tuple(x.id for x in pending),separate_memory)
 
 
-def prepare_mail(db,row,profile,now):
+def prepare_mail(db,row,profile,now,separate_memory=False):
     from .post import letters
     c=cfg(db,row.person)
     if c["mode"]=="off":return "basic"
@@ -263,7 +264,7 @@ def prepare_mail(db,row,profile,now):
     if usage(c,now)>=c["daily_limit"]:
         db.execute(letters.update().where(letters.c.id==row.id).values(status="waiting_budget"));return None
     attempt=db.scalar(select(func.count()).select_from(events).where(events.c.kind=="letter",events.c.letter==row.id))
-    return reserve(db,c,profile,"letter",f"letter:{row.id}:{attempt}",now,letter=row.id)
+    return reserve(db,c,profile,"letter",f"letter:{row.id}:{attempt}",now,letter=row.id,separate_memory=separate_memory)
 
 
 def recover(db,now):
@@ -373,14 +374,11 @@ async def finish(engine,delay,w):
             db.execute(plans.insert().values(person=w.person,event=w.event,
                 letter=w.letter if d.action=="wait" else None,due=now+d.plan.after_seconds,
                 note=d.plan.note,state="pending"))
-        records=[(m.kind,m.text,[]) for m in d.memories]
+        records=[] if w.separate_memory else [(m.kind,m.text,[]) for m in d.memories]
         if d.diary.strip():records.append(("diary",d.diary,[]))
         if d.state.strip():records.append(("state",d.state,[]))
-        if d.summary.strip() and w.sources:records.append(("summary",d.summary,w.sources))
-        for kind,text,sources in records:
-            saved = db.execute(notes.insert().values(person=w.person,event=w.event,letter=w.letter,kind=kind,
-                       text=text,sources=json.dumps(sources),created=now))
-            index_note(db, w.person, saved.lastrowid, kind, text)
+        if not w.separate_memory and d.summary.strip() and w.sources:records.append(("summary",d.summary,w.sources))
+        save_records(db, w.person, w.event, w.letter, records, now)
         if discarded:
             db.execute(decision_diagnostics.insert().values(event=w.event,discarded_optional=json.dumps(discarded)))
         db.execute(events.update().where(events.c.id==w.event).values(state=d.action))

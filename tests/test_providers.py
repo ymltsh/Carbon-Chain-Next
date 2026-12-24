@@ -50,6 +50,132 @@ class ProviderRoutes(unittest.TestCase):
     def send(self,body):
         return self.post("letters",person=self.person,body=body,request=str(uuid4()))["id"]
 
+    def memory_route(self, ref, person=None):
+        scope = "default" if person is None else f"person:{person}"
+        state = self.settings()["memory"].get(scope, {})
+        revision = None if ref in ("off","inherit") else self.meta(ref)["revision"]
+        self.post("memory-model", person=person, version=state.get("version","initial"),
+                  ref=ref, revision=revision)
+
+    def deliver(self, outputs):
+        model=AsyncMock(side_effect=outputs)
+        with self.app.state.engine.begin() as db:
+            db.execute(letters.update().where(letters.c.status=="queued").values(due=1))
+        with patch("app.post.compose",model):
+            self.assertTrue(asyncio.run(step(self.app.state.engine,0)))
+        return model
+
+    def test_chat_and_memory_openai_wire_format(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        calls=[]
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self,*args): pass
+            def do_POST(self):
+                data=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                calls.append((self.path,data["model"],self.headers.get("Authorization")))
+                answer = ("A friendly letter" if data["model"]=="chat" else
+                          '{"memories":[{"kind":"heard","text":"concert"}]}')
+                payload=json.dumps({"id":"offline","model":data["model"],"object":"chat.completion",
+                    "created":0,"choices":[{"index":0,"finish_reason":"stop",
+                    "message":{"role":"assistant","content":answer}}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type","application/json")
+                self.send_header("Content-Length",str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+        server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+        thread=Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        try:
+            url=f"http://127.0.0.1:{server.server_port}/v1"
+            rp=self.save("RP",model="chat",base_url=url)
+            small=self.save("M",model="memory",base_url=url)
+            self.post("bindings",ref=rp)
+            self.memory_route(small)
+            uid=str(uuid4())
+            for _ in range(2):
+                self.post("letters",person=self.person,body="concert",request=uid)
+            with self.app.state.engine.begin() as db:
+                db.execute(letters.update().values(due=1))
+            self.assertTrue(asyncio.run(step(self.app.state.engine,0)))
+            self.assertFalse(asyncio.run(step(self.app.state.engine,0)))
+            self.assertEqual(calls,[("/v1/chat/completions","chat","Bearer fixture-key-RP"),
+                                    ("/v1/chat/completions","memory","Bearer fixture-key-M")])
+            info=self.client.get(f"/api/agency/{self.person}").json()
+            self.assertEqual(info["notes"][0]["text"],"concert")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_memory_model_is_optional_pinned_and_distinct(self):
+        rp=self.save("RP",model="chat")
+        memory=self.save("Memory",model="small")
+        self.post("bindings",ref=rp)
+        self.send("not authorized for memory")
+        self.memory_route(memory)
+        self.assertEqual(self.deliver(["early reply"]).await_count,1)
+        self.send("a violin")
+        model=self.deliver(["a reply",json.dumps(dict(memories=[dict(kind="heard",text="violin memory")]))])
+        self.assertEqual([c.args[1].model for c in model.await_args_list],["chat","small"])
+        data=json.loads(model.await_args_list[1].args[0][1]["content"])
+        self.assertEqual(data,dict(letter="a violin",reply="a reply",prior=[],action="write"))
+        self.assertNotIn("fixture-key",str(self.settings()))
+        self.send("violin again")
+        model=self.deliver(["next reply",TimeoutError()])
+        self.assertIn("violin memory",str(model.await_args_list[0].args[0]))
+        self.assertEqual(model.await_count,2)
+        info=self.client.get(f"/api/agency/{self.person}").json()
+        self.assertEqual([r["text"] for r in info["notes"]],["violin memory"])
+        self.assertEqual([j["status"] for j in info["memory_jobs"]],["timeout","done"])
+        with self.app.state.engine.connect() as db:
+            self.assertEqual(len(db.execute(select(letters).where(letters.c.status=="answered")).all()),3)
+        with patch("app.post.compose",AsyncMock()) as no_retry:
+            self.assertFalse(asyncio.run(step(self.app.state.engine,0)))
+            no_retry.assert_not_awaited()
+
+    def test_memory_override_revision_and_late_result(self):
+        rp=self.save("RP")
+        memory=self.save("Memory")
+        self.post("bindings",ref=rp)
+        self.memory_route(memory)
+        self.memory_route("off",self.person)
+        self.send("no extra")
+        self.assertEqual(self.deliver(["reply"]).await_count,1)
+        self.memory_route("inherit",self.person)
+        self.send("old revision")
+        revision=self.meta(memory)["revision"]
+        self.save("Memory",ref=memory,model="new",revision=revision)
+        self.assertEqual(self.deliver(["reply"]).await_count,1)
+        self.memory_route(memory)
+        self.send("cancel in flight")
+        async def respond(messages,profile,**kw):
+            if profile.ref==rp:return "reply"
+            self.memory_route("off")
+            return '{"memories":[{"kind":"heard","text":"drop me"}]}'
+        self.assertEqual(self.deliver(respond).await_count,2)
+        self.assertEqual(self.client.get(f"/api/agency/{self.person}").json()["notes"],[])
+
+    def test_memory_cannot_act_or_duplicate_autonomous_records(self):
+        rp=self.save("RP")
+        memory=self.save("Memory")
+        self.post("bindings",ref=rp)
+        self.memory_route(memory,self.person)
+        self.post(f"agency/{self.person}/settings",mode="on",version="initial",ref=rp,
+                  revision=self.meta(rp)["revision"],daily_limit=4,heartbeat_hours=1)
+        self.send("letter")
+        decision='{"action":"write","body":"hello","diary":"private","memories":[{"kind":"heard","text":"duplicate"}]}'
+        model=self.deliver([decision,'{"memories":[{"kind":"heard","text":"specialist"}]}'])
+        self.assertNotIn("private",str(model.await_args_list[1].args[0]))
+        self.send("more")
+        self.deliver(['{"action":"silence"}','{"action":"write","body":"bad","memories":[]}'])
+        info=self.client.get(f"/api/agency/{self.person}").json()
+        self.assertEqual({n["text"] for n in info["notes"]},{"private","specialist"})
+        self.assertEqual(info["spent"],2)
+        with self.app.state.engine.connect() as db:
+            self.assertEqual(db.scalars(select(letters.c.body).where(letters.c.status=="incoming")).all(),["hello"])
+
     def test_versions_secrets_precedence_and_worker(self):
         self.assertIsNone(self.app.state.worker)
         a=self.save("A")

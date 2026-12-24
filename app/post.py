@@ -1,5 +1,6 @@
 """A letter is addressed to exactly one pen pal, never a whole world."""
 import asyncio
+import json
 import time
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -10,7 +11,7 @@ from sqlalchemy import (Column, Integer, String, Text, ForeignKey,
 import httpx
 from .db import schema
 from .creative import enrich_context
-from . import agency, memory
+from . import agency, memory, memory_model
 from .providers import bound, remember_environment
 from openai import AsyncOpenAI, APITimeoutError, APIConnectionError, APIStatusError
 
@@ -204,12 +205,25 @@ async def step(engine, delay):
             if not profile:
                 db.execute(letters.update().where(letters.c.id==row.id).values(status="paused_provider"))
                 return True
-            action=agency.prepare_mail(db,row,profile,now)
+            dedicated = memory_model.target_for(db, row.person, row.id)
+            action=agency.prepare_mail(db,row,profile,now,separate_memory=dedicated is not None)
             if action is None:return True
-            if action=="basic":messages=context(db,row,now=now)
+            if action=="basic":
+                messages=context(db,row,now=now)
+                if dedicated:
+                    prior = memory_model.recalled(db, row.person, row.body)
+                    if prior:
+                        messages[0]["content"] += "\n以往记忆，推测未必属实：" + json.dumps(prior, ensure_ascii=False)
             db.execute(letters.update().where(letters.c.id == row.id).values(status="generating"))
     if isinstance(action,agency.Work):
-        return await agency.finish(engine,delay,action)
+        await agency.finish(engine,delay,action)
+        if action.separate_memory:
+            with engine.connect() as db:
+                outcome = db.scalar(select(agency.events.c.state).where(agency.events.c.id == action.event))
+                reply = db.scalar(select(letters.c.body).where(letters.c.reply_to == row.id))
+            if outcome in ("write", "wait", "silence"):
+                await memory_model.process(engine, row, dedicated, outcome, reply)
+        return True
     try:
         body = await compose(messages, profile)
         if not isinstance(body, str) or not body.strip():
@@ -223,6 +237,8 @@ async def step(engine, delay):
         db.execute(letters.insert().values(person=row.person, reply_to=row.id, body=body,
                    status="incoming", sent=now, due=now + delay))
         db.execute(letters.update().where(letters.c.id == row.id).values(status="answered"))
+    if dedicated:
+        await memory_model.process(engine, row, dedicated, "write", body)
     return True
 
 

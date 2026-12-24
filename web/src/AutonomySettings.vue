@@ -6,7 +6,9 @@ interface Target{ref:string;revision:string;name:string;model:string;base_url:st
 interface Plan{id:number;due:number;note:string}
 interface Event{id:number;kind:string;state:string;started:number|null;discarded_optional?:string[]}
 interface Note{id:number;kind:'experienced'|'heard'|'inferred'|'summary'|'diary'|'state';text:string;event:number|null;letter:number|null;sources:unknown;created:number}
+const jobText:Record<string,string>={running:'整理中',done:'完成',interrupted:'中断',skipped:'配置已变更，已跳过',timeout:'超时',empty:'空回复',invalid:'格式错误',limit:'限流或额度不足',credentials:'认证失败',connection:'连接失败',provider:'供应商错误'}
 interface Settings{
+ memory_jobs?:{letter:number;status:string}[]
  mode:Mode;version:string;daily_limit:number;heartbeat_hours:number;spent:number;next_heartbeat:number|null;
  eligible:boolean;target:Target|null;needs_rebind:boolean;plans:Plan[];events:Event[];notes:Note[]
 }
@@ -21,7 +23,7 @@ const available=computed(()=>Boolean(state.value?.target?.configured))
 const canSave=computed(()=>!busy.value&&!!state.value&&valid.value&&(mode.value!=='on'||available.value))
 const modeText:Record<Mode,string>={off:'关闭自主活动，仅普通回信',on:'允许自主来信与计划',paused:'暂停（保留待投递信件）'}
 const noteText:Record<Note['kind'],string>={experienced:'亲历',heard:'听说',inferred:'推测',summary:'长期归纳',diary:'第一人称日记',state:'角色状态'}
-const eventText:Record<string,string>={heartbeat:'心跳',letter:'来信',plan:'角色计划'}
+const eventText:Record<string,string>={memory:'独立记忆整理',heartbeat:'心跳',letter:'来信',plan:'角色计划'}
 function date(v:number|null){return !v?'—':new Date(v*1000).toLocaleString()}
 function sources(v:unknown){
  if(v===null||v===undefined)return '—'
@@ -117,6 +119,9 @@ onUnmounted(()=>{++epoch})
      <p>{{n.text}}</p>
      <small>事件 {{n.event??'—'}} · 信件 {{n.letter??'—'}} · 来源 {{sources(n.sources)}}</small>
     </div>
+   </section>
+   <section v-if="state.memory_jobs?.length"><h3>独立记忆整理</h3>
+    <p v-for="job in state.memory_jobs" :key="job.letter">信件 #{{job.letter}} · {{jobText[job.status]||job.status}}</p>
    </section>
    <section><h3>事件与执行状态</h3>
     <p v-if="!state.events.length">尚无事件。</p>

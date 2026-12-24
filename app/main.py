@@ -21,6 +21,7 @@ from .providers import (profiles, providers, bindings, effective, routes, bind, 
                         base_url as checked_url)
 
 from .creative import MAX_PERSONA
+from . import memory_model
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
@@ -122,6 +123,7 @@ def make_app():
         app.state.engine = engine
         with engine.begin() as db:
             recover_delivery(db,int(time.time()))
+            memory_model.recover(db)
             app.state.mailbox = db.scalar(select(mailbox.c.identity).where(mailbox.c.slot == 1))
         app.state.health = {"status": "running"}
         app.state.worker = None
@@ -193,7 +195,14 @@ def make_app():
     @app.get("/api/settings")
     def settings():
         with app.state.engine.connect() as db:
-            return {"providers":[p.public() for p in profiles(db).values()], "bindings":bindings(db)}
+            return {"providers":[p.public() for p in profiles(db).values()], "bindings":bindings(db),
+                    "memory":memory_model.settings(db)}
+
+    @app.post("/api/memory-model")
+    async def set_memory_model(choice: memory_model.Choice):
+        with app.state.engine.begin() as db:
+            memory_model.save(db, choice)
+        return {"ok": True}
 
     @app.post("/api/providers")
     async def save_provider(v: ProviderInput):
@@ -314,6 +323,7 @@ def make_app():
                 raise HTTPException(409)
             if fresh:
                 bind(db,row.id,p)
+                memory_model.enqueue(db, v.person, row.id)
             return {"id": row.id}
 
     @app.post("/api/retry/{letter}")

@@ -1,7 +1,10 @@
 """Read only the actor's own notes. No letter search or external inference."""
+import json
 import re
 import unicodedata
 
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Column, ForeignKey, Index, Integer, String, Table, Text, func, select
 from .db import schema
 
@@ -110,3 +113,16 @@ def recall(db, person, query=""):
         with db.execute(ranked) as rows:
             take(rows, RELATED)
     return sorted(selected, key=lambda row: (row.created, row.id))
+
+
+class Memo(BaseModel):
+    model_config=ConfigDict(extra="forbid",strict=True)
+    kind:Literal["experienced","heard","inferred"]
+    text:str=Field(min_length=1,max_length=500)
+
+
+def save_records(db, person, event, letter, records, now):
+    for kind, text, sources in records:
+        saved = db.execute(notes.insert().values(person=person, event=event, letter=letter,
+            kind=kind, text=text, sources=json.dumps(sources), created=now))
+        index_note(db, person, saved.lastrowid, kind, text)
