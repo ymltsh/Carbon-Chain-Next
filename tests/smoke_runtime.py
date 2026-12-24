@@ -1,7 +1,7 @@
 """60-second offline smoke exercising actual HTTP and local fake-provider transport.
 
 Every run uses an independent temporary mailbox; no real external endpoint.
-A longer duration is opt-in; this is not a 24-hour soak.
+This script is deliberately a fixed short trace, not a 24-hour soak.
 """
 import json
 import os
@@ -119,4 +119,4 @@ def main(seconds=60):
                 if proc is not None:stop()
                 model.shutdown()
 
-if __name__=="__main__":main(max(60,int(sys.argv[1])) if len(sys.argv)>1 else 60)
+if __name__=="__main__":main()
