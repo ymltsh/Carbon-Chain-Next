@@ -125,7 +125,7 @@ onMounted(()=>run(async()=>{await loadRuntime();await loadBackups()}))
 </section>
 </template>
 <style scoped>
-.runtime-settings{max-width:1000px;min-width:0}
+.runtime-settings{max-width:900px;min-width:0;margin-inline:auto}
 .transport-warning,.settings-notice{margin:0 0 16px;overflow-wrap:anywhere}
 .settings-notice{margin:16px 0 0}
 .startup-layout,.startup-form{display:block}

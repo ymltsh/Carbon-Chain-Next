@@ -4,7 +4,7 @@
  color-scheme:light;
  --radius-card:16px;--radius-control:8px;--radius-field:10px;--radius:var(--radius-card);--radius-sm:var(--radius-control);
  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;
- --header-height:40px;--sidebar-width:246px;--motion:150ms ease-out;--page-max:1200px;
+ --header-height:40px;--sidebar-width:245px;--motion:150ms ease-out;--page-max:1200px;
  --font-ui:"Outfit Variable","Noto Sans Variable","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
  --font-reading:"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
  font-size:16px;line-break:strict;font-synthesis:none;background:var(--chrome);color:var(--text)
@@ -98,7 +98,8 @@ pre{white-space:pre-wrap;max-width:100%}
 .v-application .v-btn__content{min-width:0;white-space:normal;overflow-wrap:anywhere;gap:8px}
 .v-application .v-btn.primary{background:var(--primary);color:var(--primary-text);border:1px solid var(--primary)}
 .v-application .v-btn.outline{background:transparent;color:var(--text);border-color:var(--control-line)}
-.v-application .v-btn.quiet,.v-application .v-btn.icon-button,.v-application .v-btn--variant-text.text-primary{color:var(--link)}
+.v-application .v-btn.quiet,.v-application .v-btn.icon-button,.v-application .v-btn:is(.v-btn--variant-text,.v-btn--variant-tonal).text-primary{color:var(--link)!important}
+.v-application .v-btn[type=submit]{height:44px!important;min-height:44px!important}
 .v-application .v-card{border-radius:var(--radius-card)!important;color:var(--text)}
 .v-application .v-card--variant-outlined,.v-application .v-card.workspace-card{border:1px solid var(--line-soft);overflow:visible;box-shadow:none}
 .v-application .v-card-title{white-space:normal}

@@ -26,6 +26,7 @@
 .ui-config-row--stack{grid-template-columns:1fr;gap:8px;align-items:start}
 .ui-config-row--stack .ui-config-row__control{justify-content:stretch}
 .ui-list-detail{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);gap:0;border:1px solid var(--line-soft);border-radius:16px!important;overflow:hidden;min-width:0;align-items:stretch;background:var(--surface)}
+.ui-list-detail__list .v-list-item--active{background:var(--panel)!important;color:var(--text)!important}
 .ui-list-detail__list{border-right:1px solid var(--line-soft);min-width:0;padding:16px 12px;overflow:auto}
 .ui-list-detail__detail{min-width:0;padding:0;overflow:auto}
 .ui-action-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0;padding:12px 16px}
@@ -42,7 +43,8 @@
 .ui-dialog-title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
 .ui-dialog-title h2{font-size:20px;font-weight:700;line-height:1.4}
 .ui-dialog-title p{font-size:13px;color:var(--muted);margin-top:4px}
-@media(max-width:960px){.ui-list-detail{grid-template-columns:minmax(0,1fr)}.ui-list-detail__list{border-right:0;border-bottom:1px solid var(--line-soft)}}
+@media(max-width:960px){.ui-list-detail{grid-template-columns:minmax(0,1fr)}.ui-list-detail__list .v-list-item--active{background:var(--panel)!important;color:var(--text)!important}
+.ui-list-detail__list{border-right:0;border-bottom:1px solid var(--line-soft)}}
 @media(max-width:720px){
  .ui-page-title{align-items:flex-start;gap:12px;margin-bottom:20px}.ui-page-title h1{font-size:24px}
  .ui-panel__heading{padding:14px 16px 8px}.ui-panel__body{padding:16px}
