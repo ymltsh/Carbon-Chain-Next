@@ -10,7 +10,7 @@ from sqlalchemy import (Column, Integer, String, Text, ForeignKey,
 import httpx
 from .db import schema
 from .creative import enrich_context
-from . import agency
+from . import agency, memory
 from .providers import bound, remember_environment
 from openai import AsyncOpenAI, APITimeoutError, APIConnectionError, APIStatusError
 
@@ -50,6 +50,7 @@ def database(path):
 
     schema.create_all(engine)
     with engine.begin() as db:
+        memory.backfill(db)
         remember_environment(db)
         db.execute(insert(mailbox).values(slot=1, identity=str(uuid4())).on_conflict_do_nothing(index_elements=["slot"]))
     return engine

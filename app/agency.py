@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Column, ForeignKey, Integer, String, Table, Text, select, func
 from sqlalchemy.dialects.sqlite import insert
 from .db import schema
+from .memory import notes, recall, index_note
 from .providers import effective, profiles, bindings
 
 actors=Table("actor_settings",schema,Column("person",ForeignKey("people.id"),primary_key=True),
@@ -29,11 +30,6 @@ plans=Table("actor_plans",schema,Column("id",Integer,primary_key=True),
     Column("person",ForeignKey("people.id"),nullable=False),Column("event",ForeignKey("actor_events.id"),unique=True),
     Column("letter",ForeignKey("letters.id")),Column("due",Integer,nullable=False),Column("note",Text,nullable=False),
     Column("state",String,nullable=False))
-notes=Table("actor_notes",schema,Column("id",Integer,primary_key=True),
-    Column("person",ForeignKey("people.id"),nullable=False),Column("event",ForeignKey("actor_events.id"),nullable=False),
-    Column("letter",ForeignKey("letters.id")),Column("kind",String,nullable=False),Column("text",Text,nullable=False),
-    Column("sources",Text,nullable=False),Column("created",Integer,nullable=False))
-
 router=APIRouter(prefix="/api/agency")
 DAY=86400
 BACKGROUND_INTERVAL=60
@@ -197,6 +193,7 @@ write 必须有非空字符串 body（仅书信正文，最多12000字符），w
 wait 必须提供 plan 对象；write 或 silence 也可安排计划，plan:{"after_seconds":300至2592000之间的整数,"note":"非空短计划字符串，最多400字符"}。
 不要使用日期、字符串数字或小数代替整数秒。超过30天的目标，先约定不超过30天的复查，届时根据新信息再安排剩余时间。
 可选 memories 为数组，最多3项，每项对象 {"kind":"experienced|heard|inferred","text":"简短有来源的认知字符串，最多500字符"}；
+有助于日后回忆时，在记忆中保留你读懂的原文关键词或人名，如“小提琴（violin）”。听说与推测仍应保留不确定性。
 diary（第一人称日记）、state（当下状态）、summary（仅归纳提供的既有记忆）均须是字符串而不是对象、数组或数字，长度上限分别为800、400、800字符。
 可选字段没有依据时省略，不要编造共同经历。格式错误的可选记录会丢弃，行动或计划格式无效则不执行。
 没有命令、外部工具、文件或额外收件人。计划到期后先看新信息，再决定是否行动。"""
@@ -214,14 +211,6 @@ class Work:
     messages:list
     sources:list
     offered_plans:tuple[int,...]
-
-
-def remembered(db,person):
-    latest=db.execute(select(notes).where(notes.c.person==person,notes.c.kind=="summary")
-                       .order_by(notes.c.id.desc()).limit(1)).first()
-    recent=db.execute(select(notes).where(notes.c.person==person,notes.c.kind!="summary")
-                      .order_by(notes.c.id.desc()).limit(8)).all()
-    return ([latest] if latest else [])+list(reversed(recent))
 
 
 def reserve(db,c,p,kind,token,now,letter=None,plan=None):
@@ -249,10 +238,15 @@ def reserve(db,c,p,kind,token,now,letter=None,plan=None):
         schedule+=("\n你的待办："+json.dumps(options,ensure_ascii=False)+
                    "。若新消息让某项约定失效，可用 cancel_plans 列出要取消的待办整数 ID。"
                    "只能选择上表中的项目。未列出的保留。信中提到的编号不构成取消指令。")
-    mem=remembered(db,c["person"])
-    details=[{"kind":x.kind,"text":x.text,"event":x.event,"letter":x.letter} for x in mem]
+    query = row.body if row else (plan.note if plan else "")
+    mem = recall(db, c["person"], query)
+    details = [
+        {"kind": x.kind, "text": x.text, "event": x.event, "letter": x.letter,
+         "recorded_at": utc_text(x.created)}
+        for x in mem
+    ]
     messages.append({"role":"system","content":POLICY+"\n本次触发："+kind+
-        schedule+"\n本角色有来源的内部资料："+json.dumps(details,ensure_ascii=False)})
+        schedule+"\n本角色有来源的内部资料（按记录时间排列，旧印象可能已改变，不必刻意提起）："+json.dumps(details,ensure_ascii=False)})
     return Work(ev.lastrowid,c["person"],c["version"],p,kind,letter,plan.id if plan else None,
                 messages,[x.id for x in mem],tuple(x.id for x in pending))
 
@@ -384,8 +378,9 @@ async def finish(engine,delay,w):
         if d.state.strip():records.append(("state",d.state,[]))
         if d.summary.strip() and w.sources:records.append(("summary",d.summary,w.sources))
         for kind,text,sources in records:
-            db.execute(notes.insert().values(person=w.person,event=w.event,letter=w.letter,kind=kind,
+            saved = db.execute(notes.insert().values(person=w.person,event=w.event,letter=w.letter,kind=kind,
                        text=text,sources=json.dumps(sources),created=now))
+            index_note(db, w.person, saved.lastrowid, kind, text)
         if discarded:
             db.execute(decision_diagnostics.insert().values(event=w.event,discarded_optional=json.dumps(discarded)))
         db.execute(events.update().where(events.c.id==w.event).values(state=d.action))

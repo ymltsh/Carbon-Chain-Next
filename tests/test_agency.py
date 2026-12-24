@@ -67,6 +67,33 @@ class Autonomy(unittest.TestCase):
             action="wait",plan=dict(note=note,after_seconds=300)))))
         return self.info(person)["plans"][0]["id"]
 
+    def test_recall_old_episode_by_letter_and_plan_only(self):
+        a,_=self.ids
+        self.configure(a,budget=12)
+        def decide(body,**decision):
+            self.send(a,body)
+            m=AsyncMock(return_value=json.dumps(dict(action="silence",**decision)))
+            self.step(m)
+            return m.await_args.args[0][-1]["content"]
+
+        decide("Hello",memories=[dict(kind="heard",text="琴行里有把小提琴（violin）")])
+        for i in range(4):
+            decide("News",memories=[dict(kind="experienced",text=f"rain {i}")])
+        unrelated=decide("Clouds")
+        self.assertNotIn("琴行",unrelated)
+        related=decide("My violin",summary="A musical friend")
+        self.assertIn("琴行",related)
+        cfg=self.info(a)
+        old=next(n for n in cfg["notes"] if n["kind"]=="heard")
+        summary=next(n for n in cfg["notes"] if n["kind"]=="summary")
+        self.assertIn(old["id"],summary["sources"])
+        decide("Another day",plan=dict(note="问问琴行",after_seconds=300))
+        self.clock+=301
+        m=AsyncMock(return_value='{"action":"silence"}')
+        self.step(m)
+        self.assertIn("小提琴",m.await_args.args[0][-1]["content"])
+        self.assertEqual(m.await_count,1)
+
     def test_actor_retires_obsolete_plan_once(self):
         a,b=self.ids
         pid=self.concert(a)
