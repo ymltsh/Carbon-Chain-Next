@@ -89,4 +89,5 @@ python3 -m venv .venv
 | 如何部署、接入模型和备份 | [部署与配置](docs/DEPLOYMENT.md) |
 | 项目要做成什么样，为什么选择书信 | [产品设计](DESIGN.md) · [设计哲学](PHILOSOPHY.md) |
 | 一封信如何经过系统 | [技术架构](ARCHITECTURE.md) |
+| 前端采用什么风格，怎样保持一致 | [WebUI 设计体系](docs/UI_DESIGN.md) · [AstrBot 参考与组件规范](docs/ASTRBOT_UI.md) · [仓库维护指南](AGENTS.md) |
 | 接下来做什么，如何参与开发 | [开发路线](ROADMAP.md) · [开发与验证](CONTRIBUTING.md) |

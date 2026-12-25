@@ -2,6 +2,8 @@
 
 ## 当前状态
 
+- **WebUI 风格规范**。当前采用 AstrBot v4.29.4 WebUI 作为固定参考。后续前端开发先读 [仓库维护指南](AGENTS.md)、[WebUI 设计体系](docs/UI_DESIGN.md)、[AstrBot 参考与组件规范](docs/ASTRBOT_UI.md)及[通信与控制台界面架构](docs/UI_SURFACES.md)，复用共享组件与语义 token，保持通信和控制台独立。按[验收记录](docs/ACCEPTANCE.md)进行真实页面布局与视觉复验，不随意混入其他风格。
+
 - **分场景模型**。检查[对话、独立记忆与复盘](docs/DEPLOYMENT.md#按场景选择模型)的路由，覆盖普通回信、自主来信、角色覆盖、切换连接、失败降级和并发撤销。检查真实账单时区分角色、记忆和复盘调用。默认不启用独立整理。
 
 Alpha 可靠性修复与 Alpha 2 已进入 main。开发前核对当前提交与工作区，参阅[路线图](ROADMAP.md)、[项目哲学](PHILOSOPHY.md)和[问题记录](issues.md)。早期分支的合并步骤已完成。
